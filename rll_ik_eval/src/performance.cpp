@@ -40,6 +40,8 @@ void setCurrentThreadToRealtime()
     return;
   }
 
+  // set to one below maximum priority to still allow watchdogs
+  // const int THREAD_PRIORITY = sched_get_priority_max(SCHED_FIFO) - 1;
   const int THREAD_PRIORITY = sched_get_priority_max(SCHED_FIFO);
   if (THREAD_PRIORITY == -1)
   {
@@ -100,8 +102,9 @@ int main()  // NOLINT readability-function-size
   RLLKinPoseConfig eef_pose;
   RLLKinPoseConfig eef_pose_fk, eef_pose_fk_check;
   RLLKinSeedState seed_state_last, seed_state, seed_state_last_slowest, seed_state_slowest;
+  seed_state_last.push_back(RLLKinJoints());
 
-  const int MAX_SAMPLES = 1000 * 1000 * 1000;
+  const int MAX_SAMPLES = 10 * 1000 * 1000;
   int counter = 0;
   int index_max = -1;
   int64_t time_total = 0;
@@ -154,6 +157,12 @@ int main()  // NOLINT readability-function-size
       exit(EXIT_FAILURE);
     }
 
+    if (counter == 0)
+    {
+      // Do one throwaway call at the start as this one will cause page faults. Then enough memory should be locked.
+      result = solver.ik(seed_state_last, &eef_pose, &solution, ik_options);
+    }
+
     int time_total_local = 0;
     const int SAMPLES_LOCAL = 1;
     int counter_local = 0;
@@ -166,8 +175,8 @@ int main()  // NOLINT readability-function-size
       if (result.error())
       {
         std::cout.precision(17);
-        std::cout << "error in solution with redundancy resolution based on exponential function" << std::endl;
-        std::cout << "result " << result.message() << std::scientific << ", values: " << solution.front() << std::endl;
+        std::cout << "error in ik solution: " << result.message() << std::endl;
+        std::cout << std::scientific << ", values: " << solution.front() << std::endl;
         std::cout << "ik config '" << eef_pose.config.printVal() << "'" << std::endl;
         std::cout << "seed state last " << seed_state_last.front() << std::endl;
         std::cout << "seed state ik " << seed_state.front() << std::endl;
