@@ -3,7 +3,7 @@
 set -e
 
 CLANG_TIDY_CMD="run-clang-tidy-7.py -p /root/target_ws/build"
-CLANG_TIDY_CHECK_PACKAGES="rll_move rll_move_client rll_kinematics rll_moveit_kinematics_plugin"
+CLANG_TIDY_CHECK_PACKAGES="rll_ik_eval"
 
 for package in $CLANG_TIDY_CHECK_PACKAGES
 do
