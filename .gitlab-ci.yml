@@ -20,7 +20,8 @@ variables:
 
   # rosinstall file content to ensure the rll_sdk dependency is installed
   PROJECT_ROSINSTALL_FILENAME: ".ci.rosinstall" # Used to generate the file if it does not exist
-  ROSINSTALL_SDK: "{repositories: {rll_sdk: {type: git, url: 'https://gitlab.ipr.kit.edu/rll/rll_sdk.git', version: master}}}"
+  # TODO(wolfgang): move back to main rll_sdk repo
+  ROSINSTALL_SDK: "{repositories: {rll_sdk: {type: git, url: 'https://gitlab.ipr.kit.edu/wiedmeyer/rll_sdk.git', version: new_redundancy_resolution}}}"
   ROSINSTALL_SDK_TEMPLATE: ${ROSINSTALL_SDK}
 
 
