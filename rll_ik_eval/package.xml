@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>rll_ik_eval</name>
+  <version>0.0.1</version>
+  <description>Robot Learning Lab inverse kinematics evaluations</description>
+
+  <maintainer email="wolfgang.wiedmeyer@kit.edu">Wolfgang Wiedmeyer</maintainer>
+
+  <license>GPLv3+</license>
+
+  <author email="wolfgang.wiedmeyer@kit.edu">Wolfgang Wiedmeyer</author>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend>rll_move</depend>
+  <depend>rll_move_client</depend>
+  <depend>rll_kinematics</depend>
+  <exec_depend>message_runtime</exec_depend>
+
+</package>
