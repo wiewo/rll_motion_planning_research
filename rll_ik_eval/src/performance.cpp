@@ -18,17 +18,27 @@
  */
 
 #include <chrono>
+#include <fcntl.h>
 #include <fstream>
 #include <random>
-#include <sys/mman.h>  // mlockall()
+#include <sys/mman.h>      // mlockall()
+#include <sys/resource.h>  // needed for getrusage
 
 #include <rll_kinematics/redundancy_resolution.h>
+
+// set sudo sysctl kernel.sched_rt_runtime_us=1000000 to ensure that non-realtime processes cannot interrupt realtime
+// processes for testing: sudo cyclictest -m -a -n -p 99 -i 1000 --latency=-1
+// TODO(wolfgang): running as root still better results, need to figure out difference
+// latency performance on KaB a lot worse than on test system (at least average latency
+// probably still need to disable stuff in BIOS that influences clocking and might need to add Grub parameters to force
+// highest C state powertop might also help with debugging
 
 bool hasRealtimeKernel()
 {
   std::ifstream realtime("/sys/kernel/realtime", std::ios_base::in);
   bool is_realtime;
   realtime >> is_realtime;
+
   return is_realtime;
 }
 
@@ -67,6 +77,18 @@ void setCurrentThreadToRealtime()
   {
     std::cout << "Error: unable to set affinity of realtime thread" << std::endl;
   }
+
+  // didn't help
+  // int32_t v = 0;
+  // int fd = open("/dev/cpu_dma_latency", O_WRONLY);
+  // if (fd < 0) {
+  // std::cout << "failed to open /dev/cpu_dma_latency" << std::endl;
+  // return;
+  // }
+  // if (write(fd, &v, sizeof(v)) != sizeof(v)) {
+  // std::cout << "failed to write to /dev/cpu_dma_latency" << std::endl;
+  // return;
+  // }
 }
 
 timespec diff(timespec start, timespec end)
@@ -104,7 +126,7 @@ int main()  // NOLINT readability-function-size
   RLLKinSeedState seed_state_last, seed_state, seed_state_last_slowest, seed_state_slowest;
   seed_state_last.push_back(RLLKinJoints());
 
-  const int MAX_SAMPLES = 10 * 1000 * 1000;
+  const int MAX_SAMPLES = 1 * 1000 * 1000;
   int counter = 0;
   int index_max = -1;
   int64_t time_total = 0;
@@ -125,6 +147,10 @@ int main()  // NOLINT readability-function-size
     std::cout << "failed to lock memory" << std::endl;
     exit(EXIT_FAILURE);
   }
+
+  struct rusage usage;
+  getrusage(RUSAGE_SELF, &usage);
+  std::cout << "Pagefaults, Major: " << usage.ru_majflt << " Minor: " << usage.ru_minflt << std::endl;
 
   for (int i = 0; i < RLL_NUM_JOINTS; ++i)
   {
@@ -161,6 +187,9 @@ int main()  // NOLINT readability-function-size
     {
       // Do one throwaway call at the start as this one will cause page faults. Then enough memory should be locked.
       result = solver.ik(seed_state_last, &eef_pose, &solution, ik_options);
+
+      getrusage(RUSAGE_SELF, &usage);
+      std::cout << "Pagefaults, Major: " << usage.ru_majflt << " Minor: " << usage.ru_minflt << std::endl;
     }
 
     int time_total_local = 0;
@@ -237,6 +266,10 @@ int main()  // NOLINT readability-function-size
   std::cout << "max index " << index_max << std::endl;
   std::cout << "seed state slowest " << seed_state_slowest.front() << std::endl;
   std::cout << "seed state slowest last " << seed_state_last_slowest.front() << std::endl;
+
+  getrusage(RUSAGE_SELF, &usage);
+
+  std::cout << "Pagefaults, Major: " << usage.ru_majflt << " Minor: " << usage.ru_minflt << std::endl;
 
   exit(EXIT_SUCCESS);
 }
