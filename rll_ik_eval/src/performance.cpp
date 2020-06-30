@@ -1,5 +1,5 @@
 /*
- * This file is part of the Robot Learning Lab SDK
+ * This file is part of RLL Motion Planning Research
  *
  * Copyright (C) 2020 Wolfgang Wiedmeyer <wolfgang.wiedmeyer@kit.edu>
  *
