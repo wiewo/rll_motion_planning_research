@@ -10,9 +10,14 @@ find_package(catkin REQUIRED COMPONENTS
 catkin_package()
 
 include_directories(SYSTEM ${catkin_INCLUDE_DIRS})
+include_directories(include)
 
 add_executable(rll_ik_performance_eval src/performance.cpp)
 target_link_libraries(rll_ik_performance_eval ${catkin_LIBRARIES})
 
-install(TARGETS rll_ik_performance_eval
+add_executable(rll_ik_plot_datagen src/plot_data_generation.cpp)
+target_link_libraries(rll_ik_plot_datagen ${catkin_LIBRARIES})
+
+install(TARGETS rll_ik_performance_eval rll_ik_plot_datagen
         RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+install(DIRECTORY launch DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION})
