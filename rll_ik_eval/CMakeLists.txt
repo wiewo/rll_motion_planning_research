@@ -18,6 +18,9 @@ target_link_libraries(rll_ik_performance_eval ${catkin_LIBRARIES})
 add_executable(rll_ik_plot_datagen src/plot_data_generation.cpp)
 target_link_libraries(rll_ik_plot_datagen ${catkin_LIBRARIES})
 
+catkin_install_python(PROGRAMS scripts/plot_ns.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+
 install(TARGETS rll_ik_performance_eval rll_ik_plot_datagen
         RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
 install(DIRECTORY launch DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION})
