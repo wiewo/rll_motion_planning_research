@@ -33,6 +33,8 @@ public:
 
 private:
   void runTestCase();
+  void generateNSPlotData(geometry_msgs::Pose goal);
+  static double costNSplot(const RLLKinSeedState& seed, const RLLKinSolutions& sol);
 };
 
 #endif  // RLL_IK_EVAL_PLOT_DATA_GENERATION_H
