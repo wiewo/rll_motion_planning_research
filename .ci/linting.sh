@@ -10,7 +10,6 @@ do
     $CLANG_TIDY_CMD/$package -header-filter=$package/*
 done
 
-# TODO(wolfgang): enable Pylint once Python code is in the repo
-# pip -q install 'pylint<2.0.0'
-# . /root/target_ws/install/setup.bash
-# find * -not -path 'docs/*' -iname '*.py' | xargs python -m pylint
+pip -q install 'pylint<2.0.0'
+. /root/target_ws/install/setup.bash
+find * -iname '*.py' | xargs python -m pylint
