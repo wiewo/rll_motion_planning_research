@@ -17,7 +17,9 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <eigen_conversions/eigen_msg.h>
 #include <fstream>
+#include <moveit/trajectory_processing/time_optimal_trajectory_generation.h>
 
 #include <rll_move/move_iface_simulation.h>
 
@@ -25,48 +27,162 @@
 
 using MoveIfacePlotting = RLLCombinedMoveIface<RLLIKPlotDataGen, RLLSimulationMoveIface>;
 
-void RLLIKPlotDataGen::generateNSPlotData(geometry_msgs::Pose goal)  // NOLINT readability-function-size
+void RLLIKPlotDataGen::getTrajIK(const std::vector<geometry_msgs::Pose>& waypoints_pose,
+                                 const RLLInvKinOptions& ik_options, moveit_msgs::RobotTrajectory* trajectory,
+                                 double* last_valid_percentage)
 {
-  std::ofstream f_ns_dist, f_arm_angles;
-  std::string pkg_path = ros::package::getPath("rll_ik_eval") + "/";
+  std::vector<robot_state::RobotStatePtr> path;
+  RLLKinSolutions ik_solutions;
+  RLLKinSeedState seed_state;
+  robot_state::RobotState tmp_state = getCurrentRobotState();
+  std::vector<double> sol(RLL_NUM_JOINTS);
+  std::vector<double> ik_seed_state = manip_move_group_.getCurrentJointValues();
+  std::vector<double> seed_tmp_1 = ik_seed_state;
+  std::vector<double> seed_tmp_2 = ik_seed_state;
 
-  f_ns_dist.open(pkg_path + "plot_ns_dist.txt");
-  f_arm_angles.open(pkg_path + "plot_arm_angles.txt");
+  *last_valid_percentage = 0.0;
 
-  std::vector<geometry_msgs::Pose> waypoints_pose;
-  interpolatePosesLinear(manip_move_group_.getCurrentPose().pose, goal, &waypoints_pose);
-  for (auto& waypoint : waypoints_pose)
+  tmp_state.setJointGroupPositions(manip_joint_model_group_, ik_seed_state);
+  path.push_back(std::make_shared<moveit::core::RobotState>(tmp_state));
+
+  for (size_t i = 1; i < waypoints_pose.size(); i++)
   {
-    transformPoseForIK(&waypoint);
+    seed_state.clear();
+    seed_state.emplace_back(seed_tmp_1);
+    seed_state.emplace_back(seed_tmp_2);
+
+    RLLKinMsg result = kinematics_plugin_->callRLLIK(waypoints_pose[i], seed_state, &ik_solutions, ik_options);
+    if (result.error())
+    {
+      // TODO(wolfgang): also print pose where IK failed
+      *last_valid_percentage = static_cast<double>(i) / static_cast<double>(waypoints_pose.size());
+      return;
+    }
+
+    ik_solutions.front().getJoints(&sol);
+    seed_tmp_2 = seed_tmp_1;
+    seed_tmp_1 = sol;
+    tmp_state.setJointGroupPositions(manip_joint_model_group_, sol);
+    path.push_back(std::make_shared<moveit::core::RobotState>(tmp_state));
   }
 
-  RLLInvKinOptions ik_options;
-  std::vector<double> start_seed = manip_move_group_.getCurrentJointValues();
-  RLLKinSeedState seed_state_exp, seed_state_multi_obj;
-  seed_state_exp.emplace_back(start_seed);
-  seed_state_exp.emplace_back(start_seed);
-  seed_state_multi_obj.emplace_back(start_seed);
-  seed_state_multi_obj.emplace_back(start_seed);
+  *last_valid_percentage = 1.0;
 
-  ik_options.joint_velocity_scaling_factor = DEFAULT_VELOCITY_SCALING_FACTOR;
-  ik_options.joint_acceleration_scaling_factor = DEFAULT_ACCELERATION_SCALING_FACTOR;
-  // TODO(wolfgang): Philipp used d_v = 2, d_a = 4
-  ik_options.d_v = 2;
-  ik_options.d_a = 4;
-  ik_options.d_l = 1;
+  robot_trajectory::RobotTrajectory rt(manip_model_, manip_move_group_.getName());
+  for (const auto& path_pose : path)
+  {
+    rt.addSuffixWayPoint(path_pose, 0.0);
+  }
+
+  // resample at 0.01s
+  trajectory_processing::TimeOptimalTrajectoryGeneration time_param(0.1, 0.01);
+  bool success = time_param.computeTimeStamps(rt, DEFAULT_VELOCITY_SCALING_FACTOR, DEFAULT_ACCELERATION_SCALING_FACTOR);
+  if (!success)
+  {
+    ROS_ERROR("traj param failed");
+    return;
+  }
+
+  rt.getRobotTrajectoryMsg(*trajectory);
+}
+
+void RLLIKPlotDataGen::writeEEFvel(const std::vector<trajectory_msgs::JointTrajectoryPoint>& points,
+                                   std::ofstream* file)
+{
+  geometry_msgs::Pose pose, pose_before;
+  Eigen::Vector3d point, point_before;
+  double arm_angle;
+  int config;
+
+  *file << "0.0 0.0" << std::endl;
+  for (size_t i = 1; i < points.size(); ++i)
+  {
+    kinematics_plugin_->getPositionFK(points[i].positions, &pose, &arm_angle, &config);
+    transformPoseFromFK(&pose);
+    kinematics_plugin_->getPositionFK(points[i - 1].positions, &pose_before, &arm_angle, &config);
+    transformPoseFromFK(&pose_before);
+
+    tf::pointMsgToEigen(pose.position, point);
+    tf::pointMsgToEigen(pose_before.position, point_before);
+
+    double vel =
+        (point - point_before).norm() / (points[i].time_from_start.toSec() - points[i - 1].time_from_start.toSec());
+    *file << points[i].time_from_start.toSec() << " " << vel << std::endl;
+  }
+}
+
+void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose)
+{
+  std::ofstream f_eef_vel_exp, f_eef_vel_multi_obj, f_eef_vel_multi_obj_noa;
+
+  f_eef_vel_exp.open(pkg_path_ + "plot_eef_vel_exp.txt");
+  f_eef_vel_multi_obj.open(pkg_path_ + "plot_eef_vel_multi_obj.txt");
+  f_eef_vel_multi_obj_noa.open(pkg_path_ + "plot_eef_vel_multi_obj_noa.txt");
+
+  RLLInvKinOptions ik_options = ik_default_options_;
+
+  double achieved_exp, achieved_multi_obj, achieved_multi_obj_noa;
+  moveit_msgs::RobotTrajectory traj_exp, traj_multi_obj, traj_multi_obj_noa;
+
+  ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+  getTrajIK(waypoints_pose, ik_options, &traj_exp, &achieved_exp);
+  ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
   ik_options.minimize_acceleration = true;
-  ik_options.delta_t_desired = 0.03;
-  ik_options.use_numerical_solver = false;
-  ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+  // ik_options.use_numerical_solver = true;
+  getTrajIK(waypoints_pose, ik_options, &traj_multi_obj, &achieved_multi_obj);
+  ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+  ik_options.minimize_acceleration = false;
+  // ik_options.use_numerical_solver = true;
+  getTrajIK(waypoints_pose, ik_options, &traj_multi_obj_noa, &achieved_multi_obj_noa);
+  if (achieved_exp < 1.0 || achieved_multi_obj < 1.0 || achieved_multi_obj_noa < 1.0)
+  {
+    ROS_ERROR("failed to compute all trajectories");
+    return;
+  }
+
+  ROS_INFO_STREAM("exp trajectory duration is " << traj_exp.joint_trajectory.points.back().time_from_start.toSec()
+                                                << " seconds");
+  ROS_INFO_STREAM("multi obj trajectory duration is "
+                  << traj_multi_obj.joint_trajectory.points.back().time_from_start.toSec() << " seconds");
+  ROS_INFO_STREAM("multi obj noa trajectory duration is "
+                  << traj_multi_obj_noa.joint_trajectory.points.back().time_from_start.toSec() << " seconds");
+
+  writeEEFvel(traj_exp.joint_trajectory.points, &f_eef_vel_exp);
+  writeEEFvel(traj_multi_obj.joint_trajectory.points, &f_eef_vel_multi_obj);
+  writeEEFvel(traj_multi_obj_noa.joint_trajectory.points, &f_eef_vel_multi_obj_noa);
+
+  f_eef_vel_exp.close();
+  f_eef_vel_multi_obj.close();
+  f_eef_vel_multi_obj_noa.close();
+}
+
+void RLLIKPlotDataGen::generateNSPlotData(
+    const std::vector<geometry_msgs::Pose>& waypoints_pose)  // NOLINT readability-function-size
+{
+  std::ofstream f_ns_dist, f_arm_angles;
+
+  f_ns_dist.open(pkg_path_ + "plot_ns_dist.txt");
+  f_arm_angles.open(pkg_path_ + "plot_arm_angles.txt");
+
+  RLLInvKinOptions ik_options = ik_default_options_;
+  std::vector<double> start_seed = manip_move_group_.getCurrentJointValues();
+  RLLKinSeedState seed_state_exp, seed_state_multi_obj, seed_state_multi_obj_noa;
+  seed_state_exp.emplace_back(start_seed);
+  seed_state_exp.emplace_back(start_seed);
+  seed_state_multi_obj.emplace_back(start_seed);
+  seed_state_multi_obj.emplace_back(start_seed);
+  seed_state_multi_obj_noa.emplace_back(start_seed);
+  seed_state_multi_obj_noa.emplace_back(start_seed);
 
   for (size_t i = 0; i < waypoints_pose.size(); ++i)
   {
     double path_percent = static_cast<double>(i) / static_cast<double>(waypoints_pose.size() - 1) * 100.0;
 
-    RLLKinPoseConfig ik_pose_exp, ik_pose_multi_obj, ik_pose_fixed;
+    RLLKinPoseConfig ik_pose_exp, ik_pose_multi_obj, ik_pose_multi_obj_noa, ik_pose_fixed;
     RLLKinSolutions ik_solutions;
     kinematics_plugin_->transformPose(waypoints_pose[i], &ik_pose_exp);
     kinematics_plugin_->transformPose(waypoints_pose[i], &ik_pose_multi_obj);
+    kinematics_plugin_->transformPose(waypoints_pose[i], &ik_pose_multi_obj_noa);
     kinematics_plugin_->transformPose(waypoints_pose[i], &ik_pose_fixed);
 
     ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
@@ -80,6 +196,8 @@ void RLLIKPlotDataGen::generateNSPlotData(geometry_msgs::Pose goal)  // NOLINT r
     std::reverse(seed_state_exp.begin(), seed_state_exp.end());
 
     ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+    ik_options.minimize_acceleration = true;
+    // ik_options.use_numerical_solver = true;
     result = kinematics_plugin_->callRLLIK(seed_state_multi_obj, &ik_pose_multi_obj, &ik_solutions, ik_options);
     if (result.error())
     {
@@ -89,7 +207,20 @@ void RLLIKPlotDataGen::generateNSPlotData(geometry_msgs::Pose goal)  // NOLINT r
     seed_state_multi_obj.back() = ik_solutions.front();
     std::reverse(seed_state_multi_obj.begin(), seed_state_multi_obj.end());
 
-    f_arm_angles << path_percent << " " << ik_pose_exp.arm_angle << " " << ik_pose_multi_obj.arm_angle << std::endl;
+    ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+    ik_options.minimize_acceleration = false;
+    // ik_options.use_numerical_solver = false;
+    result = kinematics_plugin_->callRLLIK(seed_state_multi_obj_noa, &ik_pose_multi_obj_noa, &ik_solutions, ik_options);
+    if (result.error())
+    {
+      ROS_ERROR("failed to get an arm angle for multi-obj resolution without accel");
+      return;
+    }
+    seed_state_multi_obj_noa.back() = ik_solutions.front();
+    std::reverse(seed_state_multi_obj_noa.begin(), seed_state_multi_obj_noa.end());
+
+    f_arm_angles << path_percent << " " << ik_pose_exp.arm_angle << " " << ik_pose_multi_obj.arm_angle << " "
+                 << ik_pose_multi_obj_noa.arm_angle << std::endl;
 
     size_t steps = 1000;
     double ns_step_size = 2 * M_PI / (static_cast<double>(steps) - 1);
@@ -108,6 +239,11 @@ void RLLIKPlotDataGen::generateNSPlotData(geometry_msgs::Pose goal)  // NOLINT r
         }
 
         cost *= -1.0;
+      }
+      else if (result.val() == RLLKinMsg::CLOSE_TO_SINGULARITY)
+      {
+        ROS_WARN_STREAM_ONCE("close to a singularity at " << path_percent << "%, arm angle " << arm_angle << " joints "
+                                                          << ik_solutions.front());
       }
 
       f_ns_dist << path_percent << " " << arm_angle << " " << cost << std::endl;
@@ -173,7 +309,15 @@ void RLLIKPlotDataGen::runTestCase()
     return;
   }
 
-  generateNSPlotData(goal_pose);
+  std::vector<geometry_msgs::Pose> waypoints_pose;
+  interpolatePosesLinear(manip_move_group_.getCurrentPose().pose, goal_pose, &waypoints_pose);
+  for (auto& waypoint : waypoints_pose)
+  {
+    transformPoseForIK(&waypoint);
+  }
+
+  generateNSPlotData(waypoints_pose);
+  generateTrajPlotData(waypoints_pose);
 
   goal_pose_req.pose = goal_pose;
   error_code = moveLin(goal_pose_req, &goal_pose_resp);
@@ -186,12 +330,18 @@ void RLLIKPlotDataGen::runTestCase()
 
 void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
 {
+  pkg_path_ = ros::package::getPath("rll_ik_eval") + "/";
+
   ros::AsyncSpinner spinner(0);
   spinner.start();
 
   RLLMoveIfaceServices* move_iface_ptr = this;
   ros::ServiceServer get_joint_values = nh->advertiseService(
       RLLMoveIfaceServices::GET_JOINT_VALUES_SRV_NAME, &RLLMoveIfaceServices::getCurrentJointValuesSrv, move_iface_ptr);
+
+  ik_default_options_.joint_velocity_scaling_factor = DEFAULT_VELOCITY_SCALING_FACTOR;
+  ik_default_options_.joint_acceleration_scaling_factor = DEFAULT_ACCELERATION_SCALING_FACTOR;
+  ik_default_options_.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
 
   runTestCase();
 

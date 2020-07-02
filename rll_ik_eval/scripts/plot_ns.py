@@ -18,7 +18,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
 
-from os import getcwd, path
+from os import path
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -39,6 +39,7 @@ plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('legend', fontsize=MEDIUM_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
 
+SCRIPT_DIR = path.dirname(path.realpath(__file__))
 
 def plot():  # pylint: disable=too-many-locals,too-many-statements
     # plot costs over trajectory
@@ -48,7 +49,7 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     tmp = -10
     i = -1
     j = -1
-    for line in open(path.join(getcwd(), '../plot_ns_dist.txt'), 'r'):
+    for line in open(path.join(SCRIPT_DIR, '../plot_ns_dist.txt'), 'r'):
         values = [float(s) for s in line.split()]
 
         if tmp != values[0]:
@@ -109,19 +110,24 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
 
     angles_0 = []
     angles_1 = []
-    for line in open(path.join(getcwd(), '../plot_arm_angles.txt'), 'r'):
+    angles_2 = []
+    for line in open(path.join(SCRIPT_DIR, '../plot_arm_angles.txt'), 'r'):
         values = [float(s) for s in line.split()]
 
         angles_0.append(values[1])
         angles_1.append(values[2])
+        angles_2.append(values[3])
 
     angles_0 = np.array(angles_0)
     angles_0 = np.append(angles_0, angles_0[angles_0.size - 1])
     angles_1 = np.array(angles_1)
     angles_1 = np.append(angles_1, angles_1[angles_1.size - 1])
+    angles_2 = np.array(angles_2)
+    angles_2 = np.append(angles_2, angles_2[angles_2.size - 1])
 
     ax0.plot(xdim, angles_0, label='position-based', linewidth=2.0)
-    ax0.plot(xdim, angles_1, label='multi-objective', linewidth=2.0)
+    ax0.plot(xdim, angles_1, label='multi-objective p-v-a', linewidth=2.0)
+    ax0.plot(xdim, angles_2, 'm', label='multi-objective p-v', linewidth=2.0)
 
     ax0.legend(loc='upper left')
     plt.xlim(0, 100)

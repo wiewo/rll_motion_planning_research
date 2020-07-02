@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 2.8.3)
 project(rll_ik_eval)
 
 find_package(catkin REQUIRED COMPONENTS
+  eigen_conversions
   rll_kinematics
   rll_move
   rll_move_client

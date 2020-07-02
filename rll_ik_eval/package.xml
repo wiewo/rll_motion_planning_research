@@ -11,6 +11,7 @@
   <author email="wolfgang.wiedmeyer@kit.edu">Wolfgang Wiedmeyer</author>
 
   <buildtool_depend>catkin</buildtool_depend>
+  <depend>eigen_conversions</depend>
   <depend>rll_move</depend>
   <depend>rll_move_client</depend>
   <depend>rll_kinematics</depend>

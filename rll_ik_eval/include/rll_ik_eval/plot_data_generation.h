@@ -33,8 +33,15 @@ public:
 
 private:
   void runTestCase();
-  void generateNSPlotData(geometry_msgs::Pose goal);
+  void generateTrajPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose);
+  void generateNSPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose);
   static double costNSplot(const RLLKinSeedState& seed, const RLLKinSolutions& sol);
+  void getTrajIK(const std::vector<geometry_msgs::Pose>& waypoints_pose, const RLLInvKinOptions& ik_options,
+                 moveit_msgs::RobotTrajectory* trajectory, double* last_valid_percentage);
+  void writeEEFvel(const std::vector<trajectory_msgs::JointTrajectoryPoint>& points, std::ofstream* file);
+
+  std::string pkg_path_;
+  RLLInvKinOptions ik_default_options_;
 };
 
 #endif  // RLL_IK_EVAL_PLOT_DATA_GENERATION_H
