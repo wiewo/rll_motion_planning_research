@@ -27,6 +27,97 @@
 
 using MoveIfacePlotting = RLLCombinedMoveIface<RLLIKPlotDataGen, RLLSimulationMoveIface>;
 
+void RLLIKPlotDataGen::runTestCase()
+{
+  rll_msgs::MoveJoints::Request joints_init;
+  rll_msgs::MoveLin::Request goal_pose_req;
+  rll_msgs::MoveLin::Response goal_pose_resp;
+  geometry_msgs::Pose start_pose, goal_pose;
+
+  if (!s2TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  {
+    return;
+  }
+
+  std::vector<geometry_msgs::Pose> waypoints_pose;
+  interpolatePosesLinear(manip_move_group_.getCurrentPose().pose, goal_pose, &waypoints_pose);
+  for (auto& waypoint : waypoints_pose)
+  {
+    transformPoseForIK(&waypoint);
+  }
+
+  generateNSPlotData(waypoints_pose);
+  generateTrajPlotData(waypoints_pose);
+
+  goal_pose_req.pose = goal_pose;
+  RLLErrorCode error_code = moveLin(goal_pose_req, &goal_pose_resp);
+  if (error_code.failed())
+  {
+    ROS_FATAL("Moving Lin to goal pose failed");
+    return;
+  }
+}
+
+bool RLLIKPlotDataGen::s1TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                                       geometry_msgs::Pose* goal_pose)
+{
+  joints_init->joint_1 = 0.357309;
+  joints_init->joint_2 = 0.868465;
+  joints_init->joint_3 = 0.0;
+  joints_init->joint_4 = -1.27991;
+  joints_init->joint_5 = 1.77188;
+  joints_init->joint_6 = 1.27341;
+  joints_init->joint_7 = -0.607802;
+
+  goal_pose->position.x = 0.4;
+  goal_pose->position.y = -0.55;
+  goal_pose->position.z = 0.71;
+  goal_pose->orientation.x = 0.0;
+  goal_pose->orientation.y = -0.7;
+  goal_pose->orientation.z = 0.71;
+  goal_pose->orientation.w = 0.003;
+
+  if (!moveToStart(*joints_init, *pose_init, false))
+  {
+    return false;
+  }
+
+  return true;
+}
+
+bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                                       geometry_msgs::Pose* goal_pose)
+{
+  // E 0 test case final pose, enforces GC 6
+  joints_init->joint_1 = 0.5;
+  joints_init->joint_2 = 1.01;
+  joints_init->joint_3 = 0.68;
+  joints_init->joint_4 = -1.21;
+  joints_init->joint_5 = 0.78;
+  joints_init->joint_6 = -1.24;
+  joints_init->joint_7 = -1.1;
+
+  // heavy elbow rotation around base
+  pose_init->position.x = 0.4;
+  pose_init->position.y = 0.4;
+  pose_init->position.z = 0.8;
+  pose_init->orientation.x = 0.0;
+  pose_init->orientation.y = 0.7071068;
+  pose_init->orientation.z = 0.0;
+  pose_init->orientation.w = 0.7071068;
+  *goal_pose = *pose_init;
+  goal_pose->position.y = -0.3;
+  // goal pose that doesn't work with exp resolution
+  // goal_pose->position.y = -0.33;
+
+  if (!moveToStart(*joints_init, *pose_init))
+  {
+    return false;
+  }
+
+  return true;
+}
+
 void RLLIKPlotDataGen::getTrajIK(const std::vector<geometry_msgs::Pose>& waypoints_pose,
                                  const RLLInvKinOptions& ik_options, moveit_msgs::RobotTrajectory* trajectory,
                                  double* last_valid_percentage)
@@ -264,70 +355,32 @@ double RLLIKPlotDataGen::costNSplot(const RLLKinSeedState& seed, const RLLKinSol
   return cost;
 }
 
-void RLLIKPlotDataGen::runTestCase()
+bool RLLIKPlotDataGen::moveToStart(const rll_msgs::MoveJoints::Request& joints_init,
+                                   const geometry_msgs::Pose& pose_init, bool move_to_pose)
 {
-  rll_msgs::MoveJoints::Request joints_init_req;
   rll_msgs::MoveJoints::Response joints_init_resp;
   rll_msgs::MovePTP::Request ptp_pose_req;
   rll_msgs::MovePTP::Response ptp_pose_resp;
-  rll_msgs::MoveLin::Request goal_pose_req;
-  rll_msgs::MoveLin::Response goal_pose_resp;
-  geometry_msgs::Pose init_pose, start_pose, goal_pose;
 
-  // E 0 test case final pose, enforces GC 6
-  joints_init_req.joint_1 = 0.5;
-  joints_init_req.joint_2 = 1.01;
-  joints_init_req.joint_3 = 0.68;
-  joints_init_req.joint_4 = -1.21;
-  joints_init_req.joint_5 = 0.78;
-  joints_init_req.joint_6 = -1.24;
-  joints_init_req.joint_7 = -1.1;
-
-  // heavy elbow rotation around base
-  start_pose.position.x = 0.4;
-  start_pose.position.y = 0.4;
-  start_pose.position.z = 0.8;
-  start_pose.orientation.x = 0.0;
-  start_pose.orientation.y = 0.7071068;
-  start_pose.orientation.z = 0.0;
-  start_pose.orientation.w = 0.7071068;
-  goal_pose = start_pose;
-  goal_pose.position.y = -0.3;
-  // goal pose that doesn't work with exp resolution
-  // goal_pose.position.y = -0.33;
-
-  RLLErrorCode error_code = moveJoints(joints_init_req, &joints_init_resp);
+  RLLErrorCode error_code = moveJoints(joints_init, &joints_init_resp);
   if (error_code.failed())
   {
     ROS_FATAL("Moving to start joint config failed");
-    return;
+    return false;
   }
 
-  ptp_pose_req.pose = start_pose;
-  error_code = movePTP(ptp_pose_req, &ptp_pose_resp);
-  if (error_code.failed())
+  if (move_to_pose)
   {
-    ROS_FATAL("Moving PTP to start pose failed");
-    return;
+    ptp_pose_req.pose = pose_init;
+    error_code = movePTP(ptp_pose_req, &ptp_pose_resp);
+    if (error_code.failed())
+    {
+      ROS_FATAL("Moving PTP to start pose failed");
+      return false;
+    }
   }
 
-  std::vector<geometry_msgs::Pose> waypoints_pose;
-  interpolatePosesLinear(manip_move_group_.getCurrentPose().pose, goal_pose, &waypoints_pose);
-  for (auto& waypoint : waypoints_pose)
-  {
-    transformPoseForIK(&waypoint);
-  }
-
-  generateNSPlotData(waypoints_pose);
-  generateTrajPlotData(waypoints_pose);
-
-  goal_pose_req.pose = goal_pose;
-  error_code = moveLin(goal_pose_req, &goal_pose_resp);
-  if (error_code.failed())
-  {
-    ROS_FATAL("Moving Lin to goal pose failed");
-    return;
-  }
+  return true;
 }
 
 void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)

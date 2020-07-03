@@ -32,7 +32,15 @@ public:
   void startServicesAndRunNode(ros::NodeHandle* nh) override;
 
 private:
+  bool s1TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                       geometry_msgs::Pose* goal_pose);
+  bool s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                       geometry_msgs::Pose* goal_pose);
+
   void runTestCase();
+  bool moveToStart(const rll_msgs::MoveJoints::Request& joints_init, const geometry_msgs::Pose& pose_init,
+                   bool move_to_pose = true);
+
   void generateTrajPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose);
   void generateNSPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose);
   static double costNSplot(const RLLKinSeedState& seed, const RLLKinSolutions& sol);
