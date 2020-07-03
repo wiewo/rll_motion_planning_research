@@ -41,6 +41,7 @@ plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
 
 SCRIPT_DIR = path.dirname(path.realpath(__file__))
 
+
 def plot():  # pylint: disable=too-many-locals,too-many-statements
     # plot costs over trajectory
     xdim, ydim = [], []

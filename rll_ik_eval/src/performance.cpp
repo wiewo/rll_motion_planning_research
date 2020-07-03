@@ -169,6 +169,8 @@ int main()  // NOLINT readability-function-size
         seed_state_front[i] = joint_values[i](random_gen);
       }
     } while (ik_options.global_configuration_mode == RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG &&
+             // TODO(wolfgang): This doesn't work. Then always the same global config is used. Instead, calculate both
+             // the seed state and the new pose until they have the same config.
              RLLKinGlobalConfig(seed_state_front).val() != RLLKinGlobalConfig(seed_state_last.front()).val());
 
     seed_state.push_back(seed_state_front);

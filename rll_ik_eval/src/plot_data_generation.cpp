@@ -156,8 +156,8 @@ void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pos
   f_eef_vel_multi_obj_noa.close();
 }
 
-void RLLIKPlotDataGen::generateNSPlotData(
-    const std::vector<geometry_msgs::Pose>& waypoints_pose)  // NOLINT readability-function-size
+void RLLIKPlotDataGen::generateNSPlotData(  // NOLINT readability-function-size
+    const std::vector<geometry_msgs::Pose>& waypoints_pose)
 {
   std::ofstream f_ns_dist, f_arm_angles;
 
@@ -292,7 +292,9 @@ void RLLIKPlotDataGen::runTestCase()
   start_pose.orientation.z = 0.0;
   start_pose.orientation.w = 0.7071068;
   goal_pose = start_pose;
-  goal_pose.position.y = -0.33;
+  goal_pose.position.y = -0.3;
+  // goal pose that doesn't work with exp resolution
+  // goal_pose.position.y = -0.33;
 
   RLLErrorCode error_code = moveJoints(joints_init_req, &joints_init_resp);
   if (error_code.failed())
