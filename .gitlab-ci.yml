@@ -59,7 +59,7 @@ melodic-build-rostests:
 
 warningbuild-linting:
   variables:
-    ADDITIONAL_DEBS: "python-pip clang-tidy-7 clang-7"
+    ADDITIONAL_DEBS: "python-pip clang-tidy-9 clang-9"
     CATKIN_LINT: "pedantic"
     CATKIN_LINT_ARGS: "--ignore unknown_package --ignore unknown_depend"
     CMAKE_ARGS: "-DCMAKE_CXX_FLAGS=-Werror"

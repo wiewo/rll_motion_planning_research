@@ -148,7 +148,13 @@ void RLLIKPlotDataGen::getTrajIK(const std::vector<geometry_msgs::Pose>& waypoin
     path.push_back(std::make_shared<moveit::core::RobotState>(tmp_state));
   }
 
-  *last_valid_percentage = 1.0;
+  moveit::core::JumpThreshold thresh(DEFAULT_LINEAR_JUMP_THRESHOLD);
+  *last_valid_percentage = robot_state::RobotState::testJointSpaceJump(manip_joint_model_group_, path, thresh);
+  if (*last_valid_percentage < 1.0)
+  {
+    ROS_ERROR_STREAM("jump thresh violated, valid " << *last_valid_percentage);
+    return;
+  }
 
   robot_trajectory::RobotTrajectory rt(manip_model_, manip_move_group_.getName());
   for (const auto& path_pose : path)
@@ -196,15 +202,15 @@ void RLLIKPlotDataGen::writeEEFvel(const std::vector<trajectory_msgs::JointTraje
 
 void RLLIKPlotDataGen::tuneExpParams(const std::vector<geometry_msgs::Pose>& waypoints_pose)
 {
-  // optimal values from S2: k=0.02 alpha=4
+  // optimal values from S2: k=0.013 alpha=3
   // TODO(wolfgang): to make it more tricky: use start arm angle ~0.3 and move start pose further to right
   // Philipp's values: k=0.02, alpha=10
   const double K_MIN = 0.01;
-  const double K_MAX = 0.1;
-  const double K_STEP = 0.01;
-  const double ALPHA_MIN = 1.0;
-  const double ALPHA_MAX = 20.0;
-  const double ALPHA_STEP = 1.0;
+  const double K_MAX = 0.02;
+  const double K_STEP = 0.001;
+  const double ALPHA_MIN = 1.5;
+  const double ALPHA_MAX = 10.0;
+  const double ALPHA_STEP = 0.1;
 
   RLLInvKinOptions ik_options = ik_default_options_;
   ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
@@ -228,12 +234,11 @@ void RLLIKPlotDataGen::tuneExpParams(const std::vector<geometry_msgs::Pose>& way
       double achieved_exp;
       moveit_msgs::RobotTrajectory traj_exp;
       getTrajIK(waypoints_pose, ik_options, &traj_exp, &achieved_exp);
-      double traj_time = traj_exp.joint_trajectory.points.back().time_from_start.toSec();
-      if (achieved_exp >= 1.0 && traj_time < t_min)
+      if (achieved_exp >= 1.0 && traj_exp.joint_trajectory.points.back().time_from_start.toSec() < t_min)
       {
         k_opt = kexp;
         alpha_opt = alpha;
-        t_min = traj_time;
+        t_min = traj_exp.joint_trajectory.points.back().time_from_start.toSec();
       }
     }
   }
