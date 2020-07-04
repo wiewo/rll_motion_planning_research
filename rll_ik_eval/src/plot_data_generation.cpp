@@ -46,6 +46,7 @@ void RLLIKPlotDataGen::runTestCase()
     transformPoseForIK(&waypoint);
   }
 
+  // tuneExpParams(waypoints_pose);
   generateNSPlotData(waypoints_pose);
   generateTrajPlotData(waypoints_pose);
 
@@ -77,12 +78,7 @@ bool RLLIKPlotDataGen::s1TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   goal_pose->orientation.z = 0.71;
   goal_pose->orientation.w = 0.003;
 
-  if (!moveToStart(*joints_init, *pose_init, false))
-  {
-    return false;
-  }
-
-  return true;
+  return moveToStart(*joints_init, *pose_init, false);
 }
 
 bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
@@ -106,16 +102,11 @@ bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   pose_init->orientation.z = 0.0;
   pose_init->orientation.w = 0.7071068;
   *goal_pose = *pose_init;
-  goal_pose->position.y = -0.3;
-  // goal pose that doesn't work with exp resolution
-  // goal_pose->position.y = -0.33;
+  // goal_pose->position.y = -0.3;
+  // goal pose that doesn't work with exp resolution (k=0.02, alpha=10)
+  goal_pose->position.y = -0.33;
 
-  if (!moveToStart(*joints_init, *pose_init))
-  {
-    return false;
-  }
-
-  return true;
+  return moveToStart(*joints_init, *pose_init);
 }
 
 void RLLIKPlotDataGen::getTrajIK(const std::vector<geometry_msgs::Pose>& waypoints_pose,
@@ -171,6 +162,7 @@ void RLLIKPlotDataGen::getTrajIK(const std::vector<geometry_msgs::Pose>& waypoin
   if (!success)
   {
     ROS_ERROR("traj param failed");
+    *last_valid_percentage = 0.0;
     return;
   }
 
@@ -200,6 +192,53 @@ void RLLIKPlotDataGen::writeEEFvel(const std::vector<trajectory_msgs::JointTraje
         (point - point_before).norm() / (points[i].time_from_start.toSec() - points[i - 1].time_from_start.toSec());
     *file << points[i].time_from_start.toSec() << " " << vel << std::endl;
   }
+}
+
+void RLLIKPlotDataGen::tuneExpParams(const std::vector<geometry_msgs::Pose>& waypoints_pose)
+{
+  // optimal values from S2: k=0.02 alpha=4
+  // TODO(wolfgang): to make it more tricky: use start arm angle ~0.3 and move start pose further to right
+  // Philipp's values: k=0.02, alpha=10
+  const double K_MIN = 0.01;
+  const double K_MAX = 0.1;
+  const double K_STEP = 0.01;
+  const double ALPHA_MIN = 1.0;
+  const double ALPHA_MAX = 20.0;
+  const double ALPHA_STEP = 1.0;
+
+  RLLInvKinOptions ik_options = ik_default_options_;
+  ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+
+  double k_opt = 0.0;
+  double alpha_opt = 0.0;
+  double t_min = 1000;
+  double kexp = K_MIN;
+  size_t k_steps = (K_MAX - K_MIN) / K_STEP;
+  size_t alpha_steps = (ALPHA_MAX - ALPHA_MIN) / ALPHA_STEP;
+  for (size_t i = 0; i < k_steps; ++i)
+  {
+    kexp += static_cast<double>(i) * K_STEP;
+
+    double alpha = ALPHA_MIN;
+    for (size_t j = 0; j < alpha_steps; ++j)
+    {
+      alpha += static_cast<double>(j) * ALPHA_STEP;
+      ik_options.position_exp_k = kexp;
+      ik_options.position_exp_alpha = alpha;
+      double achieved_exp;
+      moveit_msgs::RobotTrajectory traj_exp;
+      getTrajIK(waypoints_pose, ik_options, &traj_exp, &achieved_exp);
+      double traj_time = traj_exp.joint_trajectory.points.back().time_from_start.toSec();
+      if (achieved_exp >= 1.0 && traj_time < t_min)
+      {
+        k_opt = kexp;
+        alpha_opt = alpha;
+        t_min = traj_time;
+      }
+    }
+  }
+
+  ROS_INFO_STREAM("optimal K " << k_opt << " optimal alpha " << alpha_opt << " with t_min " << t_min);
 }
 
 void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose)

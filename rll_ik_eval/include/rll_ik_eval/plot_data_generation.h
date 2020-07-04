@@ -40,6 +40,7 @@ private:
   void runTestCase();
   bool moveToStart(const rll_msgs::MoveJoints::Request& joints_init, const geometry_msgs::Pose& pose_init,
                    bool move_to_pose = true);
+  void tuneExpParams(const std::vector<geometry_msgs::Pose>& waypoints_pose);
 
   void generateTrajPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose);
   void generateNSPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose);
