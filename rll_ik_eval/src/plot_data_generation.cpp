@@ -46,7 +46,7 @@ void RLLIKPlotDataGen::runTestCase()
     transformPoseForIK(&waypoint);
   }
 
-  // tuneExpParams(waypoints_pose);
+  // tuneParams(waypoints_pose);
   generateNSPlotData(waypoints_pose);
   generateTrajPlotData(waypoints_pose);
 
@@ -200,17 +200,21 @@ void RLLIKPlotDataGen::writeEEFvel(const std::vector<trajectory_msgs::JointTraje
   }
 }
 
-void RLLIKPlotDataGen::tuneExpParams(const std::vector<geometry_msgs::Pose>& waypoints_pose)
+void RLLIKPlotDataGen::tuneParams(const std::vector<geometry_msgs::Pose>& waypoints_pose)
 {
-  // optimal values from S2: k=0.013 alpha=3
+  // optimal values from S2: k=0.013 alpha=3, delta_t=0.01
   // TODO(wolfgang): to make it more tricky: use start arm angle ~0.3 and move start pose further to right
   // Philipp's values: k=0.02, alpha=10
-  const double K_MIN = 0.01;
+  const double K_MIN = 0.001;
   const double K_MAX = 0.02;
   const double K_STEP = 0.001;
   const double ALPHA_MIN = 1.5;
   const double ALPHA_MAX = 10.0;
   const double ALPHA_STEP = 0.1;
+
+  const double DELTA_T_MIN = 0.01;
+  const double DELTA_T_MAX = 0.3;
+  const double DELTA_T_STEP = 0.01;
 
   RLLInvKinOptions ik_options = ik_default_options_;
   ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
@@ -244,6 +248,29 @@ void RLLIKPlotDataGen::tuneExpParams(const std::vector<geometry_msgs::Pose>& way
   }
 
   ROS_INFO_STREAM("optimal K " << k_opt << " optimal alpha " << alpha_opt << " with t_min " << t_min);
+
+  ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+  ik_options.minimize_acceleration = true;
+
+  double delta_t_opt = 0.0;
+  t_min = 1000;
+  double delta_t = DELTA_T_MIN;
+  size_t dt_steps = (DELTA_T_MAX - DELTA_T_MIN) / DELTA_T_STEP;
+  for (size_t i = 0; i < dt_steps; ++i)
+  {
+    delta_t += static_cast<double>(i) * DELTA_T_STEP;
+    ik_options.delta_t_desired = delta_t;
+    double achieved_multi_obj;
+    moveit_msgs::RobotTrajectory traj_multi_obj;
+    getTrajIK(waypoints_pose, ik_options, &traj_multi_obj, &achieved_multi_obj);
+    if (achieved_multi_obj >= 1.0 && traj_multi_obj.joint_trajectory.points.back().time_from_start.toSec() < t_min)
+    {
+      delta_t_opt = delta_t;
+      t_min = traj_multi_obj.joint_trajectory.points.back().time_from_start.toSec();
+    }
+  }
+
+  ROS_INFO_STREAM("optimal dt " << delta_t_opt << " with t_min " << t_min);
 }
 
 void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose)
