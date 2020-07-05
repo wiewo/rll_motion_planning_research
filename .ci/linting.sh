@@ -12,4 +12,4 @@ done
 
 pip -q install 'pylint<2.0.0'
 . /root/target_ws/install/setup.bash
-find * -iname '*.py' | xargs python -m pylint
+find * -iname '*.py' | xargs python -m pylint --disable=duplicate-code
