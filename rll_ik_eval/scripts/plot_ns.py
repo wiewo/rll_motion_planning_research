@@ -77,12 +77,12 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     z_pos = z_pos * -1.0
     cmap1 = plt.get_cmap('Reds')
     test = np.amax(z_pos)
-    levels1 = MaxNLocator(nbins=1000).tick_values(-test * 1.0, test)
+    levels1 = MaxNLocator(nbins=200).tick_values(-test * 1.0, test)
     norm1 = BoundaryNorm(levels1, ncolors=cmap1.N, clip=True)
     z_neg = masked_array(zdim, zdim < 0)
     cmap2 = plt.get_cmap('Greens')
     test = np.amax(z_neg)
-    levels2 = MaxNLocator(nbins=1000).tick_values(-1.0 * test, test)
+    levels2 = MaxNLocator(nbins=200).tick_values(-1.0 * test, test)
     norm2 = BoundaryNorm(levels2, ncolors=cmap2.N, clip=True)
 
     fig, (ax0) = plt.subplots()

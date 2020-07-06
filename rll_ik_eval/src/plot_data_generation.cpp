@@ -22,6 +22,7 @@
 #include <moveit/trajectory_processing/time_optimal_trajectory_generation.h>
 
 #include <rll_move/move_iface_simulation.h>
+#include <rll_move_client/util.h>
 
 #include <rll_ik_eval/plot_data_generation.h>
 
@@ -51,6 +52,7 @@ void RLLIKPlotDataGen::runTestCase()
   generateTrajPlotData(waypoints_pose);
 
   goal_pose_req.pose = goal_pose;
+  ROS_INFO("moving to goal pose");
   RLLErrorCode error_code = moveLin(goal_pose_req, &goal_pose_resp);
   if (error_code.failed())
   {
@@ -95,7 +97,7 @@ bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
 
   // heavy elbow rotation around base
   pose_init->position.x = 0.4;
-  pose_init->position.y = 0.4;
+  pose_init->position.y = 0.35;
   pose_init->position.z = 0.8;
   pose_init->orientation.x = 0.0;
   pose_init->orientation.y = 0.7071068;
@@ -105,6 +107,85 @@ bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   // goal_pose->position.y = -0.3;
   // goal pose that doesn't work with exp resolution (k=0.02, alpha=10)
   goal_pose->position.y = -0.33;
+
+  return moveToStart(*joints_init, *pose_init);
+}
+
+// E0
+bool RLLIKPlotDataGen::e0TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                                       geometry_msgs::Pose* goal_pose)
+{
+  joints_init->joint_1 = 0.0;
+  joints_init->joint_2 = M_PI / 100;
+  joints_init->joint_3 = 0.0;
+  joints_init->joint_4 = -M_PI / 2;
+  joints_init->joint_5 = 0.0;
+  joints_init->joint_6 = -M_PI / 2;
+  joints_init->joint_7 = 0.0;
+
+  pose_init->position.x = 0.6;
+  pose_init->position.y = -0.5;
+  pose_init->position.z = 0.4;
+  pose_init->orientation.x = 0.0;
+  pose_init->orientation.y = 0.7071068;
+  pose_init->orientation.z = 0.0;
+  pose_init->orientation.w = 0.7071068;
+  *goal_pose = *pose_init;
+  goal_pose->position.y = 0.5;
+
+  return moveToStart(*joints_init, *pose_init);
+}
+
+// path from repeated movements test
+bool RLLIKPlotDataGen::e2TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                                       geometry_msgs::Pose* goal_pose)
+{
+  joints_init->joint_1 = 0.0;
+  joints_init->joint_2 = M_PI / 100;
+  joints_init->joint_3 = 0.0;
+  joints_init->joint_4 = -M_PI / 2;
+  // TODO(wolfgang): for rotation from home position
+  // joints_init->joint_5 = M_PI / 2;
+  joints_init->joint_5 = 0.0;
+  joints_init->joint_6 = -M_PI / 2;
+  joints_init->joint_7 = 0.0;
+
+  // TODO(wolfgang): rotation from home position
+  // goal_pose->position.x = 0.3;
+  // goal_pose->position.y = 0.41;
+  // goal_pose->position.z = 0.63;
+  // orientationFromRPY(-M_PI / 2, 0.0, 0.0, &goal_pose->orientation);
+
+  // return moveToStart(*joints_init, *pose_init, false);
+
+  pose_init->position.x = 0.50;
+  pose_init->position.y = 0.41;
+  pose_init->position.z = 0.63;
+  orientationFromRPY(-M_PI / 2, 0.0, 0.0, &pose_init->orientation);
+  *goal_pose = *pose_init;
+  goal_pose->position.x = 0.2;
+
+  return moveToStart(*joints_init, *pose_init);
+}
+
+// E3: vertical movement from Playground triangle (more extreme variant)
+bool RLLIKPlotDataGen::e3TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                                       geometry_msgs::Pose* goal_pose)
+{
+  joints_init->joint_1 = 0.0;
+  joints_init->joint_2 = M_PI / 100;
+  joints_init->joint_3 = 0.0;
+  joints_init->joint_4 = -M_PI / 2;
+  joints_init->joint_5 = 0.0;
+  joints_init->joint_6 = -M_PI / 2;
+  joints_init->joint_7 = 0.0;
+
+  pose_init->position.x = 0.5;
+  pose_init->position.y = -0.5;
+  pose_init->position.z = 0.2;
+  orientationFromRPY(0.0, M_PI / 2, 0.0, &pose_init->orientation);
+  *goal_pose = *pose_init;
+  goal_pose->position.z = 0.8;
 
   return moveToStart(*joints_init, *pose_init);
 }
@@ -202,7 +283,8 @@ void RLLIKPlotDataGen::writeEEFvel(const std::vector<trajectory_msgs::JointTraje
 
 void RLLIKPlotDataGen::tuneParams(const std::vector<geometry_msgs::Pose>& waypoints_pose)
 {
-  // optimal values from S2: k=0.013 alpha=3, delta_t=0.01
+  // optimal values from S2 with start y=0.3: k=0.013 alpha=3, delta_t=0.01
+  // optimal values from S2 with start y=0.35: k=0.016 alpha=4.3, delta_t=0.04 (all exponents for weights = 1)
   // TODO(wolfgang): to make it more tricky: use start arm angle ~0.3 and move start pose further to right
   // Philipp's values: k=0.02, alpha=10
   const double K_MIN = 0.001;
@@ -283,8 +365,8 @@ void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pos
 
   RLLInvKinOptions ik_options = ik_default_options_;
 
-  double achieved_exp, achieved_multi_obj, achieved_multi_obj_noa;
-  moveit_msgs::RobotTrajectory traj_exp, traj_multi_obj, traj_multi_obj_noa;
+  double achieved_exp, achieved_multi_obj, achieved_multi_obj_noa, achieved_fixed;
+  moveit_msgs::RobotTrajectory traj_exp, traj_multi_obj, traj_multi_obj_noa, traj_fixed;
 
   ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
   getTrajIK(waypoints_pose, ik_options, &traj_exp, &achieved_exp);
@@ -302,12 +384,32 @@ void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pos
     return;
   }
 
-  ROS_INFO_STREAM("exp trajectory duration is " << traj_exp.joint_trajectory.points.back().time_from_start.toSec()
+  ik_options.method = RLLInvKinOptions::ARM_ANGLE_FIXED;
+  getTrajIK(waypoints_pose, ik_options, &traj_fixed, &achieved_fixed);
+  double fixed_duration = 1000;
+  if (achieved_fixed >= 1.0)
+    {
+      ROS_INFO("traj executable with fixed arm angle");
+      fixed_duration = traj_fixed.joint_trajectory.points.back().time_from_start.toSec();
+      ROS_INFO_STREAM("fixed arm angle trajectory duration is "
+                      << fixed_duration << " seconds");
+    }
+
+  double exp_duration = traj_exp.joint_trajectory.points.back().time_from_start.toSec();
+  ROS_INFO_STREAM("exp trajectory duration is " << exp_duration
                                                 << " seconds");
+  double multi_obj_duration = traj_multi_obj.joint_trajectory.points.back().time_from_start.toSec();
   ROS_INFO_STREAM("multi obj trajectory duration is "
-                  << traj_multi_obj.joint_trajectory.points.back().time_from_start.toSec() << " seconds");
-  ROS_INFO_STREAM("multi obj noa trajectory duration is "
-                  << traj_multi_obj_noa.joint_trajectory.points.back().time_from_start.toSec() << " seconds");
+                  << multi_obj_duration << " seconds");
+  double multi_obj_noa_duration = traj_multi_obj_noa.joint_trajectory.points.back().time_from_start.toSec();
+  ROS_INFO_STREAM("multi obj noa trajectory duration is " << multi_obj_noa_duration << " seconds");
+
+  ROS_INFO_STREAM("multi obj is " << (1 - multi_obj_duration / exp_duration) * 100 << "% faster than exp");
+  ROS_INFO_STREAM("multi obj noa is " << (1 - multi_obj_noa_duration / exp_duration) * 100 << "% faster than exp");
+  if (achieved_fixed >= 1.0)
+    {
+      ROS_INFO_STREAM("multi obj noa is " << (1 - multi_obj_noa_duration / fixed_duration) * 100 << "% faster than fixed");
+    }
 
   writeEEFvel(traj_exp.joint_trajectory.points, &f_eef_vel_exp);
   writeEEFvel(traj_multi_obj.joint_trajectory.points, &f_eef_vel_multi_obj);
@@ -351,7 +453,7 @@ void RLLIKPlotDataGen::generateNSPlotData(  // NOLINT readability-function-size
     RLLKinMsg result = kinematics_plugin_->callRLLIK(seed_state_exp, &ik_pose_exp, &ik_solutions, ik_options);
     if (result.error())
     {
-      ROS_ERROR("failed to get an arm angle for exp resolution");
+      ROS_ERROR_STREAM("failed to get an arm angle for exp resolution at " << path_percent);
       return;
     }
     seed_state_exp.back() = ik_solutions.front();
@@ -363,7 +465,7 @@ void RLLIKPlotDataGen::generateNSPlotData(  // NOLINT readability-function-size
     result = kinematics_plugin_->callRLLIK(seed_state_multi_obj, &ik_pose_multi_obj, &ik_solutions, ik_options);
     if (result.error())
     {
-      ROS_ERROR("failed to get an arm angle for multi-obj resolution");
+      ROS_ERROR_STREAM("failed to get an arm angle for multi-obj resolution at " << path_percent);
       return;
     }
     seed_state_multi_obj.back() = ik_solutions.front();
@@ -375,7 +477,7 @@ void RLLIKPlotDataGen::generateNSPlotData(  // NOLINT readability-function-size
     result = kinematics_plugin_->callRLLIK(seed_state_multi_obj_noa, &ik_pose_multi_obj_noa, &ik_solutions, ik_options);
     if (result.error())
     {
-      ROS_ERROR("failed to get an arm angle for multi-obj resolution without accel");
+      ROS_ERROR_STREAM("failed to get an arm angle for multi-obj resolution without accel at " << path_percent);
       return;
     }
     seed_state_multi_obj_noa.back() = ik_solutions.front();
