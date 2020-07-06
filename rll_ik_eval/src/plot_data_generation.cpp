@@ -35,7 +35,7 @@ void RLLIKPlotDataGen::runTestCase()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!s2TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  if (!e3TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
@@ -111,6 +111,28 @@ bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   return moveToStart(*joints_init, *pose_init);
 }
 
+// S3: horizontal movement from Playground triangle
+bool RLLIKPlotDataGen::s3TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                                       geometry_msgs::Pose* goal_pose)
+{
+  joints_init->joint_1 = 0.0;
+  joints_init->joint_2 = M_PI / 100;
+  joints_init->joint_3 = 0.0;
+  joints_init->joint_4 = -M_PI / 2;
+  joints_init->joint_5 = 0.0;
+  joints_init->joint_6 = -M_PI / 2;
+  joints_init->joint_7 = 0.0;
+
+  pose_init->position.x = 0.5;
+  pose_init->position.y = -0.6;
+  pose_init->position.z = 0.7;
+  orientationFromRPY(0.0, M_PI / 2, 0.0, &pose_init->orientation);
+  *goal_pose = *pose_init;
+  goal_pose->position.y = -0.25;
+
+  return moveToStart(*joints_init, *pose_init);
+}
+
 // E0
 bool RLLIKPlotDataGen::e0TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
@@ -168,7 +190,7 @@ bool RLLIKPlotDataGen::e2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   return moveToStart(*joints_init, *pose_init);
 }
 
-// E3: vertical movement from Playground triangle (more extreme variant)
+// E3: vertical movement from Playground triangle
 bool RLLIKPlotDataGen::e3TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
@@ -181,11 +203,11 @@ bool RLLIKPlotDataGen::e3TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   joints_init->joint_7 = 0.0;
 
   pose_init->position.x = 0.5;
-  pose_init->position.y = -0.5;
-  pose_init->position.z = 0.2;
+  pose_init->position.y = -0.6;
+  pose_init->position.z = 0.3;
   orientationFromRPY(0.0, M_PI / 2, 0.0, &pose_init->orientation);
   *goal_pose = *pose_init;
-  goal_pose->position.z = 0.8;
+  goal_pose->position.z = 0.7;
 
   return moveToStart(*joints_init, *pose_init);
 }
@@ -388,28 +410,26 @@ void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pos
   getTrajIK(waypoints_pose, ik_options, &traj_fixed, &achieved_fixed);
   double fixed_duration = 1000;
   if (achieved_fixed >= 1.0)
-    {
-      ROS_INFO("traj executable with fixed arm angle");
-      fixed_duration = traj_fixed.joint_trajectory.points.back().time_from_start.toSec();
-      ROS_INFO_STREAM("fixed arm angle trajectory duration is "
-                      << fixed_duration << " seconds");
-    }
+  {
+    ROS_INFO("traj executable with fixed arm angle");
+    fixed_duration = traj_fixed.joint_trajectory.points.back().time_from_start.toSec();
+    ROS_INFO_STREAM("fixed arm angle trajectory duration is " << fixed_duration << " seconds");
+  }
 
   double exp_duration = traj_exp.joint_trajectory.points.back().time_from_start.toSec();
-  ROS_INFO_STREAM("exp trajectory duration is " << exp_duration
-                                                << " seconds");
+  ROS_INFO_STREAM("exp trajectory duration is " << exp_duration << " seconds");
   double multi_obj_duration = traj_multi_obj.joint_trajectory.points.back().time_from_start.toSec();
-  ROS_INFO_STREAM("multi obj trajectory duration is "
-                  << multi_obj_duration << " seconds");
+  ROS_INFO_STREAM("multi obj trajectory duration is " << multi_obj_duration << " seconds");
   double multi_obj_noa_duration = traj_multi_obj_noa.joint_trajectory.points.back().time_from_start.toSec();
   ROS_INFO_STREAM("multi obj noa trajectory duration is " << multi_obj_noa_duration << " seconds");
 
   ROS_INFO_STREAM("multi obj is " << (1 - multi_obj_duration / exp_duration) * 100 << "% faster than exp");
   ROS_INFO_STREAM("multi obj noa is " << (1 - multi_obj_noa_duration / exp_duration) * 100 << "% faster than exp");
   if (achieved_fixed >= 1.0)
-    {
-      ROS_INFO_STREAM("multi obj noa is " << (1 - multi_obj_noa_duration / fixed_duration) * 100 << "% faster than fixed");
-    }
+  {
+    ROS_INFO_STREAM("multi obj noa is " << (1 - multi_obj_noa_duration / fixed_duration) * 100
+                                        << "% faster than fixed");
+  }
 
   writeEEFvel(traj_exp.joint_trajectory.points, &f_eef_vel_exp);
   writeEEFvel(traj_multi_obj.joint_trajectory.points, &f_eef_vel_multi_obj);
