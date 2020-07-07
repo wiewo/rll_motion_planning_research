@@ -27,12 +27,16 @@
 
 #include <rll_kinematics/redundancy_resolution.h>
 
+// run with ./devel/lib/rll_ik_eval/rll_ik_performance_eval_google --benchmark_report_aggregates_only=true
+// --benchmark_repetitions=10000
+
 // set sudo sysctl kernel.sched_rt_runtime_us=1000000 to ensure that non-realtime processes cannot interrupt realtime
 // processes for testing: sudo cyclictest -m -a -n -p 99 -i 1000 --latency=-1
 // TODO(wolfgang): running as root still better results, need to figure out difference
 // latency performance on KaB a lot worse than on test system (at least average latency
 // probably still need to disable stuff in BIOS that influences clocking and might need to add Grub parameters to force
-// highest C state powertop might also help with debugging
+// highest C state
+// powertop might also help with debugging
 
 bool hasRealtimeKernel()
 {
@@ -94,62 +98,56 @@ void setCurrentThreadToRealtime()
 
 RLLRedundancyResolution solver;
 RLLInvKinOptions ik_options;
-RLLKinSeedState seed_state_last, seed_state;
+
+bool init = false;
+std::array<std::uniform_real_distribution<>, RLL_NUM_JOINTS> joint_values;
+std::random_device rd;
+std::default_random_engine random_gen(rd());
 
 static void ikSeeding(benchmark::internal::Benchmark* b)
 {
-  const int MAX_SAMPLES = 1 * 1;
+  if (!init)
+  {
+    RLLKinLimbs limb_lengths = { 0.34, 0.4, 0.4, 0.126 };
+    RLLKinJointLimits joint_position_limits;
+    joint_position_limits.lower = { -2.93215, -2.05949, -2.93215, -2.05949, -2.93215, -2.05949, -3.01942 };
+    joint_position_limits.upper = { 2.93215, 2.05949, 2.93215, 2.05949, 2.93215, 2.05949, 3.01942 };
+    solver.initialize(limb_lengths, joint_position_limits);
 
+    setCurrentThreadToRealtime();
+
+    if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
+    {
+      std::cout << "failed to lock memory" << std::endl;
+      exit(EXIT_FAILURE);
+    }
+
+    for (int i = 0; i < RLL_NUM_JOINTS; ++i)
+    {
+      joint_values[i] =
+          std::uniform_real_distribution<>(joint_position_limits.lower[i], joint_position_limits.upper[i]);
+    }
+  }
+
+  int counter = 0;
   ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
   ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+  b->Args({ counter });
 
-  RLLKinLimbs limb_lengths = { 0.34, 0.4, 0.4, 0.126 };
-  RLLKinJointLimits joint_position_limits;
-  joint_position_limits.lower = { -2.93215, -2.05949, -2.93215, -2.05949, -2.93215, -2.05949, -3.01942 };
-  joint_position_limits.upper = { 2.93215, 2.05949, 2.93215, 2.05949, 2.93215, 2.05949, 3.01942 };
-  solver.initialize(limb_lengths, joint_position_limits);
+  // counter = 1;
+  // ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+  // ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+  // b->Args({ counter });
 
-  seed_state_last.push_back(RLLKinJoints());
+  counter = 2;
+  ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+  ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+  b->Args({ counter });
 
-  std::random_device rd;
-  std::default_random_engine random_gen(rd());
-  std::array<std::uniform_real_distribution<>, RLL_NUM_JOINTS> joint_values;
-
-  setCurrentThreadToRealtime();
-
-  if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
-  {
-    std::cout << "failed to lock memory" << std::endl;
-    exit(EXIT_FAILURE);
-  }
-
-  for (int i = 0; i < RLL_NUM_JOINTS; ++i)
-  {
-    joint_values[i] = std::uniform_real_distribution<>(joint_position_limits.lower[i], joint_position_limits.upper[i]);
-  }
-
-  for (int counter = 0; counter < MAX_SAMPLES; ++counter)
-  {
-    seed_state.clear();
-    RLLKinJoints seed_state_front;
-
-    do
-    {
-      for (int i = 0; i < RLL_NUM_JOINTS; ++i)
-      {
-        seed_state_front[i] = joint_values[i](random_gen);
-      }
-    } while (ik_options.global_configuration_mode == RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG &&
-             // TODO(wolfgang): This doesn't work. Then always the same global config is used. Instead, calculate both
-             // the seed state and the new pose until they have the same config.
-             RLLKinGlobalConfig(seed_state_front).val() != RLLKinGlobalConfig(seed_state_last.front()).val());
-
-    seed_state.push_back(seed_state_front);
-
-    b->Args({counter});
-
-    seed_state_last = seed_state;
-  }
+  // counter = 3;
+  // ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+  // ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+  // b->Args({ counter });
 }
 
 static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
@@ -157,6 +155,38 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
   RLLKinSolutions solution;
   RLLKinPoseConfig eef_pose;
   RLLKinPoseConfig eef_pose_fk, eef_pose_fk_check;
+
+  RLLKinSeedState seed_state_last, seed_state;
+  RLLKinJoints seed_state_front, seed_state_second;
+
+  int counter = state.range(0);
+
+  if (counter == 0)
+  {
+    ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+    ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+  }
+  else if (counter == 2)
+  {
+    ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+    ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+  }
+
+  do
+  {
+    for (int i = 0; i < RLL_NUM_JOINTS; ++i)
+    {
+      seed_state_front[i] = joint_values[i](random_gen);
+      seed_state_second[i] = joint_values[i](random_gen);
+    }
+  } while (ik_options.global_configuration_mode == RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG &&
+           RLLKinGlobalConfig(seed_state_front).val() != RLLKinGlobalConfig(seed_state_second).val());
+
+  seed_state.push_back(seed_state_front);
+  seed_state_last.push_back(seed_state_second);
+
+  // std::cout << "testing with seed " << seed_state.front() << std::endl;
+  // std::cout << "and last seed " << seed_state_last.front() << std::endl;
 
   RLLKinMsg result = solver.fk(seed_state.front(), &eef_pose_fk);
   eef_pose = eef_pose_fk;
@@ -169,11 +199,11 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
     exit(EXIT_FAILURE);
   }
 
-  int counter = state.range(0);
-  if (counter == 0)
+  if (!init)
   {
     // Do one throwaway call at the start as this one will cause page faults. Then enough memory should be locked.
     result = solver.ik(seed_state_last, &eef_pose, &solution, ik_options);
+    init = true;
   }
 
   for (auto _ : state)
@@ -221,6 +251,8 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
   }
 }
 
-BENCHMARK(BM_IK)->Apply(ikSeeding);
+BENCHMARK(BM_IK)->Apply(ikSeeding)->ComputeStatistics("max", [](const std::vector<double>& v) -> double {
+  return *(std::max_element(std::begin(v), std::end(v)));
+});
 
 BENCHMARK_MAIN()
