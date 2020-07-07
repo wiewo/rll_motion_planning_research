@@ -96,23 +96,23 @@ void setCurrentThreadToRealtime()
   // }
 }
 
-RLLRedundancyResolution solver;
-RLLInvKinOptions ik_options;
+RLLRedundancyResolution SOLVER;
+RLLInvKinOptions IK_OPTIONS;
 
-bool init = false;
-std::array<std::uniform_real_distribution<>, RLL_NUM_JOINTS> joint_values;
-std::random_device rd;
-std::default_random_engine random_gen(rd());
+bool INIT = false;
+std::array<std::uniform_real_distribution<>, RLL_NUM_JOINTS> JOINT_VALUES;
+std::random_device RD;
+std::default_random_engine RANDOM_GEN(RD());
 
 static void ikSeeding(benchmark::internal::Benchmark* b)
 {
-  if (!init)
+  if (!INIT)
   {
     RLLKinLimbs limb_lengths = { 0.34, 0.4, 0.4, 0.126 };
     RLLKinJointLimits joint_position_limits;
     joint_position_limits.lower = { -2.93215, -2.05949, -2.93215, -2.05949, -2.93215, -2.05949, -3.01942 };
     joint_position_limits.upper = { 2.93215, 2.05949, 2.93215, 2.05949, 2.93215, 2.05949, 3.01942 };
-    solver.initialize(limb_lengths, joint_position_limits);
+    SOLVER.initialize(limb_lengths, joint_position_limits);
 
     setCurrentThreadToRealtime();
 
@@ -124,14 +124,14 @@ static void ikSeeding(benchmark::internal::Benchmark* b)
 
     for (int i = 0; i < RLL_NUM_JOINTS; ++i)
     {
-      joint_values[i] =
+      JOINT_VALUES[i] =
           std::uniform_real_distribution<>(joint_position_limits.lower[i], joint_position_limits.upper[i]);
     }
   }
 
   int counter = 0;
-  ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
-  ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+  IK_OPTIONS.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+  IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
   b->Args({ counter });
 
   // counter = 1;
@@ -140,8 +140,8 @@ static void ikSeeding(benchmark::internal::Benchmark* b)
   // b->Args({ counter });
 
   counter = 2;
-  ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
-  ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+  IK_OPTIONS.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+  IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
   b->Args({ counter });
 
   // counter = 3;
@@ -163,23 +163,23 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
 
   if (counter == 0)
   {
-    ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
-    ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+    IK_OPTIONS.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+    IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
   }
   else if (counter == 2)
   {
-    ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
-    ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+    IK_OPTIONS.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+    IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
   }
 
   do
   {
     for (int i = 0; i < RLL_NUM_JOINTS; ++i)
     {
-      seed_state_front[i] = joint_values[i](random_gen);
-      seed_state_second[i] = joint_values[i](random_gen);
+      seed_state_front[i] = JOINT_VALUES[i](RANDOM_GEN);
+      seed_state_second[i] = JOINT_VALUES[i](RANDOM_GEN);
     }
-  } while (ik_options.global_configuration_mode == RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG &&
+  } while (IK_OPTIONS.global_configuration_mode == RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG &&
            RLLKinGlobalConfig(seed_state_front).val() != RLLKinGlobalConfig(seed_state_second).val());
 
   seed_state.push_back(seed_state_front);
@@ -188,7 +188,7 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
   // std::cout << "testing with seed " << seed_state.front() << std::endl;
   // std::cout << "and last seed " << seed_state_last.front() << std::endl;
 
-  RLLKinMsg result = solver.fk(seed_state.front(), &eef_pose_fk);
+  RLLKinMsg result = SOLVER.fk(seed_state.front(), &eef_pose_fk);
   eef_pose = eef_pose_fk;
   if (result.error())
   {
@@ -199,17 +199,17 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
     exit(EXIT_FAILURE);
   }
 
-  if (!init)
+  if (!INIT)
   {
     // Do one throwaway call at the start as this one will cause page faults. Then enough memory should be locked.
-    result = solver.ik(seed_state_last, &eef_pose, &solution, ik_options);
-    init = true;
+    result = SOLVER.ik(seed_state_last, &eef_pose, &solution, IK_OPTIONS);
+    INIT = true;
   }
 
   for (auto _ : state)
   {
     // This code gets timed
-    result = solver.ik(seed_state_last, &eef_pose, &solution, ik_options);
+    result = SOLVER.ik(seed_state_last, &eef_pose, &solution, IK_OPTIONS);
   }
 
   if (result.error())
@@ -230,7 +230,7 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
     exit(EXIT_FAILURE);
   }
 
-  result = solver.fk(solution.front(), &eef_pose_fk_check);
+  result = SOLVER.fk(solution.front(), &eef_pose_fk_check);
   if (result.error())
   {
     std::cout << "after ik check fk error " << result.message() << std::scientific << ", position:" << std::endl;
