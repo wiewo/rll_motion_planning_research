@@ -143,20 +143,21 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     # ax0.plot(xdim, angles_0, label='Faria et. al.', linewidth=2.0)
     # ax0.plot(xdim, angles_1, label='multi-objective p-v-a', linewidth=2.0)
     # ax0.plot(xdim, angles_2, 'm', label='multi-objective p-v', linewidth=2.0)
+    ax0.plot(xdim, np.full((xdim.size, 1), 0.0), 'k', label='$\psi = \mathrm{const.}$')
     ax0.plot(xdim, angles_0, label='Faria et. al.')
     ax0.plot(xdim, angles_1, label='multi-objective $s_a = 1$')
-    ax0.plot(xdim, angles_2, 'm', label='multi-objective $s_a = 0$')
+    # ax0.plot(xdim, angles_2, 'm', label='multi-objective $s_a = 0$')
 
     ax0.legend(fancybox=True, framealpha=0.7, loc='lower right')
     plt.xlim(0, 100)
 
-    plt.ylim(-1.1, 3)
+    plt.ylim(-2.7, 2.7)
 
     # slides
     # fig.set_size_inches(12, 8)
     fig.set_size_inches(w=3.4, h=2.3)
     plt.tight_layout(pad=0.0)
-    plt.savefig('ns1.pgf', dpi=400)
+    plt.savefig('ns2.pgf', dpi=400)
 
     plt.show()
 
