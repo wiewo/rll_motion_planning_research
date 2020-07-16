@@ -35,7 +35,7 @@ void RLLIKPlotDataGen::runTestCase()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!e3TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  if (!e0TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
@@ -128,7 +128,7 @@ bool RLLIKPlotDataGen::s3TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   pose_init->position.z = 0.7;
   orientationFromRPY(0.0, M_PI / 2, 0.0, &pose_init->orientation);
   *goal_pose = *pose_init;
-  goal_pose->position.y = -0.25;
+  goal_pose->position.y = -0.2;
 
   return moveToStart(*joints_init, *pose_init);
 }
@@ -379,11 +379,12 @@ void RLLIKPlotDataGen::tuneParams(const std::vector<geometry_msgs::Pose>& waypoi
 
 void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pose>& waypoints_pose)
 {
-  std::ofstream f_eef_vel_exp, f_eef_vel_multi_obj, f_eef_vel_multi_obj_noa;
+  std::ofstream f_eef_vel_exp, f_eef_vel_multi_obj, f_eef_vel_multi_obj_noa, f_eef_vel_fixed;
 
   f_eef_vel_exp.open(pkg_path_ + "plot_eef_vel_exp.txt");
   f_eef_vel_multi_obj.open(pkg_path_ + "plot_eef_vel_multi_obj.txt");
   f_eef_vel_multi_obj_noa.open(pkg_path_ + "plot_eef_vel_multi_obj_noa.txt");
+  f_eef_vel_fixed.open(pkg_path_ + "plot_eef_vel_fixed.txt");
 
   RLLInvKinOptions ik_options = ik_default_options_;
 
@@ -414,6 +415,7 @@ void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pos
     ROS_INFO("traj executable with fixed arm angle");
     fixed_duration = traj_fixed.joint_trajectory.points.back().time_from_start.toSec();
     ROS_INFO_STREAM("fixed arm angle trajectory duration is " << fixed_duration << " seconds");
+    writeEEFvel(traj_fixed.joint_trajectory.points, &f_eef_vel_fixed);
   }
 
   double exp_duration = traj_exp.joint_trajectory.points.back().time_from_start.toSec();
@@ -438,6 +440,7 @@ void RLLIKPlotDataGen::generateTrajPlotData(const std::vector<geometry_msgs::Pos
   f_eef_vel_exp.close();
   f_eef_vel_multi_obj.close();
   f_eef_vel_multi_obj_noa.close();
+  f_eef_vel_fixed.close();
 }
 
 void RLLIKPlotDataGen::generateNSPlotData(  // NOLINT readability-function-size

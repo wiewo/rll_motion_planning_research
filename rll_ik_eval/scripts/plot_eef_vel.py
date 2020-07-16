@@ -20,12 +20,26 @@
 
 from os import path
 
+import matplotlib
+
+matplotlib.use("pgf")
+matplotlib.rcParams.update({
+    "pgf.texsystem": "pdflatex",
+    'font.family': 'serif',
+    'text.usetex': True,
+    'pgf.rcfonts': False,
+})
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-SMALL_SIZE = 12
-MEDIUM_SIZE = 14
-BIGGER_SIZE = 20
+# SMALL_SIZE = 12
+# MEDIUM_SIZE = 14
+# BIGGER_SIZE = 20
+
+SMALL_SIZE = 8
+MEDIUM_SIZE = 8
+BIGGER_SIZE = 8
 
 plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
 plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
@@ -40,7 +54,7 @@ SCRIPT_DIR = path.dirname(path.realpath(__file__))
 
 def plot():
     (xdim_exp, ydim_exp, xdim_multi_obj, ydim_multi_obj, xdim_multi_obj_noa,
-     ydim_multi_obj_noa) = [], [], [], [], [], []
+     ydim_multi_obj_noa, xdim_fixed, ydim_fixed) = [], [], [], [], [], [], [], []
 
     for line in open(path.join(SCRIPT_DIR, '../plot_eef_vel_exp.txt'), 'r'):
         values = [float(s) for s in line.split()]
@@ -59,25 +73,49 @@ def plot():
         xdim_multi_obj_noa.append(values[0])
         ydim_multi_obj_noa.append(values[1])
 
+    for line in open(path.join(SCRIPT_DIR,
+                               '../plot_eef_vel_fixed.txt'), 'r'):
+        values = [float(s) for s in line.split()]
+        xdim_fixed.append(values[0])
+        ydim_fixed.append(values[1])
+
     xdim_exp = np.array(xdim_exp)
     ydim_exp = np.array(ydim_exp)
     xdim_multi_obj = np.array(xdim_multi_obj)
     ydim_multi_obj = np.array(ydim_multi_obj)
     xdim_multi_obj_noa = np.array(xdim_multi_obj_noa)
     ydim_multi_obj_noa = np.array(ydim_multi_obj_noa)
+    xdim_fixed = np.array(xdim_fixed)
+    ydim_fixed = np.array(ydim_fixed)
+
+    fig, _ = plt.subplots()
 
     plt.xlabel('time [s]')
     plt.ylabel('TCP velocity [m/s]')
 
-    plt.plot(xdim_exp, ydim_exp, label='position-based', linewidth=2.0)
-    plt.plot(xdim_multi_obj, ydim_multi_obj, label='multi-objective p-v-a',
-             linewidth=2.0)
-    plt.plot(xdim_multi_obj_noa, ydim_multi_obj_noa, 'm',
-             label='multi-objective p-v', linewidth=2.0)
+    # plt.plot(xdim_exp, ydim_exp, label='position-based', linewidth=2.0)
+    # plt.plot(xdim_multi_obj, ydim_multi_obj, label='multi-objective p-v-a',
+    #          linewidth=2.0)
+    # plt.plot(xdim_multi_obj_noa, ydim_multi_obj_noa, 'm',
+    #          label='multi-objective p-v', linewidth=2.0)
+    plt.plot(xdim_fixed, ydim_fixed, 'k',
+             label='$\psi = \mathrm{const.}$')
+    plt.plot(xdim_exp, ydim_exp, label='Faria et. al.')
+    plt.plot(xdim_multi_obj, ydim_multi_obj, label='multi-obj. $s_a = 1$')
+    # plt.plot(xdim_multi_obj_noa, ydim_multi_obj_noa, 'm',
+    #          label='multi-obj. $s_a = 0$')
 
-    plt.legend(loc='upper left')
+    # plt.legend(loc='upper left')
+    plt.legend(loc='lower center')
     plt.xlim(left=0.0)
     plt.ylim(bottom=0.0)
+
+    # slides
+    # fig.set_size_inches(12, 8)
+    fig.set_size_inches(w=3.4, h=2.3)
+    plt.tight_layout(pad=0.0)
+    plt.savefig('eef_vel2.pgf', dpi=400)
+
     plt.show()
 
 
