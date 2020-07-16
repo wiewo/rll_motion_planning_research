@@ -21,15 +21,28 @@
 from os import path
 
 import matplotlib
+
+matplotlib.use("pgf")
+matplotlib.rcParams.update({
+    "pgf.texsystem": "pdflatex",
+    'font.family': 'serif',
+    'text.usetex': True,
+    'pgf.rcfonts': False,
+})
+
 import matplotlib.pyplot as plt
 from matplotlib.colors import BoundaryNorm
 from matplotlib.ticker import MaxNLocator
 import numpy as np
 from numpy.ma import masked_array
 
-SMALL_SIZE = 12
-MEDIUM_SIZE = 14
-BIGGER_SIZE = 20
+# SMALL_SIZE = 12
+# MEDIUM_SIZE = 14
+# BIGGER_SIZE = 20
+
+SMALL_SIZE = 8
+MEDIUM_SIZE = 8
+BIGGER_SIZE = 8
 
 plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
 plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
@@ -86,28 +99,29 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     norm2 = BoundaryNorm(levels2, ncolors=cmap2.N, clip=True)
 
     fig, (ax0) = plt.subplots()
-    fig.set_size_inches(12, 8)
-    # fig.savefig('test2png.png', dpi=100)
 
     tmp = np.array([0])
     xdim = np.append(tmp, xdim)
     z_pos = z_pos[:-1, :]
     z_neg = z_neg[:-1, :]
 
-    im3 = ax0.pcolormesh(xdim, ydim, z_pos, cmap=cmap1, norm=norm1)
-    im4 = ax0.pcolormesh(xdim, ydim, z_neg, cmap=cmap2, norm=norm2)
+    im3 = ax0.pcolormesh(xdim, ydim, z_pos, cmap=cmap1, norm=norm1, edgecolors='face')
+    im3.set_rasterized(True)
+    im4 = ax0.pcolormesh(xdim, ydim, z_neg, cmap=cmap2, norm=norm2, edgecolors='face')
+    im4.set_rasterized(True)
 
-    cbtest = fig.colorbar(im3, ax=ax0, boundaries=np.arange(0, 10.1, 0.1),
-                          ticks=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], pad=0.05)
-    cbtest.ax.set_position(matplotlib.transforms.Bbox([[0.641, 0.53],
-                                                       [0.9, 0.88]]))
-    cbtest2 = fig.colorbar(im4, ax=ax0, boundaries=np.arange(0, 10.1, 0.1),
-                           ticks=[], pad=0.05)
-    cbtest2.ax.set_position(matplotlib.transforms.Bbox([[0.63, 0.53],
-                                                        [0.9, 0.88]]))
+    # set face color background color
+    # cbtest = fig.colorbar(im3, ax=ax0, boundaries=np.arange(0, 10.1, 0.1),
+    #                       ticks=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], pad=0.05)
+    # cbtest.ax.set_position(matplotlib.transforms.Bbox([[0.641, 0.53],
+    #                                                    [0.9, 0.88]]))
+    # cbtest2 = fig.colorbar(im4, ax=ax0, boundaries=np.arange(0, 10.1, 0.1),
+    #                        ticks=[], pad=0.05)
+    # cbtest2.ax.set_position(matplotlib.transforms.Bbox([[0.63, 0.53],
+    #                                                     [0.9, 0.88]]))
 
     ax0.set_xlabel('path progression [%]')
-    ax0.set_ylabel('arm angle [rad]')
+    ax0.set_ylabel('$\psi$ [rad]', labelpad=-1.0)
 
     angles_0 = []
     angles_1 = []
@@ -126,12 +140,24 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     angles_2 = np.array(angles_2)
     angles_2 = np.append(angles_2, angles_2[angles_2.size - 1])
 
-    ax0.plot(xdim, angles_0, label='position-based', linewidth=2.0)
-    ax0.plot(xdim, angles_1, label='multi-objective p-v-a', linewidth=2.0)
-    ax0.plot(xdim, angles_2, 'm', label='multi-objective p-v', linewidth=2.0)
+    # ax0.plot(xdim, angles_0, label='Faria et. al.', linewidth=2.0)
+    # ax0.plot(xdim, angles_1, label='multi-objective p-v-a', linewidth=2.0)
+    # ax0.plot(xdim, angles_2, 'm', label='multi-objective p-v', linewidth=2.0)
+    ax0.plot(xdim, angles_0, label='Faria et. al.')
+    ax0.plot(xdim, angles_1, label='multi-objective $s_a = 1$')
+    ax0.plot(xdim, angles_2, 'm', label='multi-objective $s_a = 0$')
 
-    ax0.legend(loc='upper left')
+    ax0.legend(fancybox=True, framealpha=0.7, loc='lower right')
     plt.xlim(0, 100)
+
+    plt.ylim(-1.1, 3)
+
+    # slides
+    # fig.set_size_inches(12, 8)
+    fig.set_size_inches(w=3.4, h=2.3)
+    plt.tight_layout(pad=0.0)
+    plt.savefig('ns1.pgf', dpi=400)
+
     plt.show()
 
 
