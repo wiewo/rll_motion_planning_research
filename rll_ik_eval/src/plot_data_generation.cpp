@@ -49,7 +49,8 @@ void RLLIKPlotDataGen::runTestCase()
 
   ROS_INFO_STREAM("start joints " << manip_move_group_.getCurrentJointValues());
 
-  ROS_INFO_STREAM("moving from flange position " << waypoints_pose.front().position << " to " << waypoints_pose.back().position);
+  ROS_INFO_STREAM("moving from flange position " << waypoints_pose.front().position << " to "
+                                                 << waypoints_pose.back().position);
 
   // tuneParams(waypoints_pose);
   generateNSPlotData(waypoints_pose);
