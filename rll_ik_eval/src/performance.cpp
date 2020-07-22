@@ -24,24 +24,6 @@
 
 #include <rll_kinematics/redundancy_resolution.h>
 
-timespec diff(timespec start, timespec end)
-{
-  timespec temp;
-
-  if ((end.tv_nsec - start.tv_nsec) < 0)
-  {
-    temp.tv_sec = end.tv_sec - start.tv_sec - 1;
-    temp.tv_nsec = 1000000000 + end.tv_nsec - start.tv_nsec;
-  }
-  else
-  {
-    temp.tv_sec = end.tv_sec - start.tv_sec;
-    temp.tv_nsec = end.tv_nsec - start.tv_nsec;
-  }
-
-  return temp;
-}
-
 int main()  // NOLINT readability-function-size
 {
   RLLRedundancyResolution solver;
@@ -49,30 +31,25 @@ int main()  // NOLINT readability-function-size
 
   RLLKinLimbs limb_lengths = { 0.34, 0.4, 0.4, 0.126 };
   RLLKinJointLimits joint_position_limits;
+  RLLKinJoints joint_velocity_limits, joint_acceleration_limits;
   joint_position_limits.lower = { -2.93215, -2.05949, -2.93215, -2.05949, -2.93215, -2.05949, -3.01942 };
   joint_position_limits.upper = { 2.93215, 2.05949, 2.93215, 2.05949, 2.93215, 2.05949, 3.01942 };
-  solver.initialize(limb_lengths, joint_position_limits);
+  joint_velocity_limits = { 1.7104, 1.7104, 1.7453, 2.2689, 2.4434, 3.1415, 3.1415 };
+  joint_acceleration_limits = { 5.4444, 5.4444, 5.5555, 7.2222, 7.7777, 10.0, 10.0 };
+  solver.initialize(limb_lengths, joint_position_limits, joint_velocity_limits, joint_acceleration_limits);
 
-  RLLKinSolutions solution;
-  RLLKinPoseConfig eef_pose;
-  RLLKinPoseConfig eef_pose_fk, eef_pose_fk_check;
-  RLLKinSeedState seed_state_last, seed_state, seed_state_last_slowest, seed_state_slowest;
-  seed_state_last.push_back(RLLKinJoints());
-
-  const int MAX_SAMPLES = 1 * 1000 * 1000;
+  const int MAX_SAMPLES = 1 * 1000 * 1000 * 1000;
   int counter = 0;
-  int index_max = -1;
-  int64_t time_total = 0;
-  int time_max = 0;
-  timespec t_start, t_stop;
 
   std::random_device rd;
   std::default_random_engine random_gen(rd());
   std::array<std::uniform_real_distribution<>, RLL_NUM_JOINTS> joint_values;
 
-  ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+  ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+  // ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
   // ik_options.method = RLLInvKinOptions::ARM_ANGLE_FIXED;
   ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+  // ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
 
   for (int i = 0; i < RLL_NUM_JOINTS; ++i)
   {
@@ -81,21 +58,28 @@ int main()  // NOLINT readability-function-size
 
   while (counter < MAX_SAMPLES)
   {
-    seed_state.clear();
-    RLLKinJoints seed_state_front;
+    RLLKinSolutions solution;
+    RLLKinPoseConfig eef_pose;
+    RLLKinPoseConfig eef_pose_fk, eef_pose_fk_check;
+    RLLKinSeedState seed_state_last, seed_state;
+    RLLKinJoints seed_state_front, seed_state_second, seed_state_third;
 
     do
     {
       for (int i = 0; i < RLL_NUM_JOINTS; ++i)
       {
         seed_state_front[i] = joint_values[i](random_gen);
+        seed_state_second[i] = joint_values[i](random_gen);
+        seed_state_third[i] = joint_values[i](random_gen);
       }
     } while (ik_options.global_configuration_mode == RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG &&
-             // TODO(wolfgang): This doesn't work. Then always the same global config is used. Instead, calculate both
-             // the seed state and the new pose until they have the same config.
-             RLLKinGlobalConfig(seed_state_front).val() != RLLKinGlobalConfig(seed_state_last.front()).val());
+             (RLLKinGlobalConfig(seed_state_front).val() != RLLKinGlobalConfig(seed_state_second).val() ||
+              RLLKinGlobalConfig(seed_state_second).val() != RLLKinGlobalConfig(seed_state_third).val()));
 
     seed_state.push_back(seed_state_front);
+    seed_state_last.push_back(seed_state_second);
+    seed_state_last.push_back(seed_state_third);
+
     RLLKinMsg result = solver.fk(seed_state.front(), &eef_pose_fk);
     eef_pose = eef_pose_fk;
     if (result.error())
@@ -107,68 +91,50 @@ int main()  // NOLINT readability-function-size
       exit(EXIT_FAILURE);
     }
 
-    int time_total_local = 0;
-    const int SAMPLES_LOCAL = 1;
-    int counter_local = 0;
-    int time_local;
-    while (counter_local < SAMPLES_LOCAL)
+    result = solver.ik(seed_state_last, &eef_pose, &solution, ik_options);
+    if (result.error())
     {
-      clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t_start);
-      result = solver.ik(seed_state_last, &eef_pose, &solution, ik_options);
-      clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t_stop);
-      if (result.error())
-      {
-        std::cout.precision(17);
-        std::cout << "error in ik solution: " << result.message() << std::endl;
-        std::cout << std::scientific << ", values: " << solution.front() << std::endl;
-        std::cout << "ik config '" << eef_pose.config.printVal() << "'" << std::endl;
-        std::cout << "seed state last " << seed_state_last.front() << std::endl;
-        std::cout << "seed state ik " << seed_state.front() << std::endl;
-        std::cout << "position:" << std::endl;
-        std::cout << eef_pose_fk.pose.pos() << std::endl;
-        std::cout << "orientation:" << std::endl;
-        std::cout << eef_pose_fk.pose.ori() << std::endl;
-        std::cout << "ik arm angle " << eef_pose.arm_angle << std::endl;
-        std::cout << "fk arm angle " << eef_pose_fk.arm_angle << std::endl;
-        std::cout << "config '" << eef_pose_fk.config.printVal() << "'" << std::endl;
-        exit(EXIT_FAILURE);
-      }
-
-      result = solver.fk(solution.front(), &eef_pose_fk_check);
-      if (result.error())
-      {
-        std::cout << "after ik check fk error " << result.message() << std::scientific << ", position:" << std::endl;
-        std::cout << eef_pose_fk.pose.pos() << std::endl;
-        std::cout << "ik arm angle " << eef_pose.arm_angle << std::endl;
-        std::cout << "fk arm angle " << eef_pose_fk.arm_angle << std::endl;
-        std::cout << "ik config '" << eef_pose.config.printVal() << "'" << std::endl;
-        std::cout << "fk config '" << eef_pose_fk.config.printVal() << "'" << std::endl;
-        std::cout << "solution values: " << solution.front() << std::endl;
-        exit(EXIT_FAILURE);
-      }
-
-      double pose_diff = (eef_pose_fk_check.pose.pos() - eef_pose_fk.pose.pos()).norm();
-      if (pose_diff > RLLKinematicsBase::ZERO_ROUNDING_TOL)
-      {
-        std::cout << "pose diff too big" << std::endl;
-        exit(EXIT_FAILURE);
-      }
-
-      timespec time_diff = diff(t_start, t_stop);
-      int time_elapsed = time_diff.tv_nsec;
-      time_total_local += time_elapsed;
-      counter_local++;
+      std::cout.precision(17);
+      std::cout << "error in ik solution at counter " << counter << ": " << result.message() << std::endl;
+      std::cout << std::scientific << ", values: " << solution.front() << std::endl;
+      std::cout << "config from ik solution '" << eef_pose.config.printVal() << "'" << std::endl;
+      std::cout << "seed state last " << seed_state_last.front() << std::endl;
+      std::cout << "seed state ik " << seed_state.front() << std::endl;
+      std::cout << "position:" << std::endl;
+      std::cout << eef_pose_fk.pose.pos() << std::endl;
+      std::cout << "orientation:" << std::endl;
+      std::cout << eef_pose_fk.pose.ori() << std::endl;
+      std::cout << "ik arm angle " << eef_pose.arm_angle << std::endl;
+      std::cout << "fk arm angle " << eef_pose_fk.arm_angle << std::endl;
+      std::cout << "config goal '" << eef_pose_fk.config.printVal() << "'" << std::endl;
+      exit(EXIT_FAILURE);
     }
 
-    time_local = time_total_local / SAMPLES_LOCAL;
-    time_total += time_local;
-
-    if (time_local > time_max)
+    result = solver.fk(solution.front(), &eef_pose_fk_check);
+    if (result.error())
     {
-      time_max = time_local;
-      seed_state_last_slowest = seed_state_last;
-      seed_state_slowest = seed_state;
-      index_max = counter + 1;
+      std::cout << "after ik check fk error at counter " << counter << ": " << result.message() << std::scientific
+                << ", position:" << std::endl;
+      std::cout << eef_pose_fk.pose.pos() << std::endl;
+      std::cout << "ik arm angle " << eef_pose.arm_angle << std::endl;
+      std::cout << "fk arm angle " << eef_pose_fk.arm_angle << std::endl;
+      std::cout << "ik config '" << eef_pose.config.printVal() << "'" << std::endl;
+      std::cout << "fk config '" << eef_pose_fk.config.printVal() << "'" << std::endl;
+      std::cout << "solution values: " << solution.front() << std::endl;
+      std::cout << "seed state last " << seed_state_last.front() << std::endl;
+      std::cout << "seed state ik " << seed_state.front() << std::endl;
+      std::cout << "position:" << std::endl;
+      std::cout << eef_pose_fk.pose.pos() << std::endl;
+      std::cout << "orientation:" << std::endl;
+      std::cout << eef_pose_fk.pose.ori() << std::endl;
+      exit(EXIT_FAILURE);
+    }
+
+    double pose_diff = (eef_pose_fk_check.pose.pos() - eef_pose_fk.pose.pos()).norm();
+    if (pose_diff > RLLKinematicsBase::ZERO_ROUNDING_TOL)
+    {
+      std::cout << "pose diff too big" << std::endl;
+      exit(EXIT_FAILURE);
     }
 
     seed_state_last = seed_state;
@@ -176,11 +142,6 @@ int main()  // NOLINT readability-function-size
   }
 
   std::cout << "SUCCESS" << std::endl;
-  std::cout << "average exec time " << time_total / counter << " nanoseconds" << std::endl;
-  std::cout << "max exec time " << time_max << " nanoseconds" << std::endl;
-  std::cout << "max index " << index_max << std::endl;
-  std::cout << "seed state slowest " << seed_state_slowest.front() << std::endl;
-  std::cout << "seed state slowest last " << seed_state_last_slowest.front() << std::endl;
 
   exit(EXIT_SUCCESS);
 }
