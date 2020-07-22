@@ -35,7 +35,7 @@ void RLLIKPlotDataGen::runTestCase()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!e0TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  if (!s1TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
@@ -46,6 +46,10 @@ void RLLIKPlotDataGen::runTestCase()
   {
     transformPoseForIK(&waypoint);
   }
+
+  ROS_INFO_STREAM("start joints " << manip_move_group_.getCurrentJointValues());
+
+  ROS_INFO_STREAM("moving from flange position " << waypoints_pose.front().position << " to " << waypoints_pose.back().position);
 
   // tuneParams(waypoints_pose);
   generateNSPlotData(waypoints_pose);
