@@ -105,9 +105,11 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     z_pos = z_pos[:-1, :]
     z_neg = z_neg[:-1, :]
 
-    im3 = ax0.pcolormesh(xdim, ydim, z_pos, cmap=cmap1, norm=norm1, edgecolors='face')
+    im3 = ax0.pcolormesh(xdim, ydim, z_pos, cmap=cmap1, norm=norm1,
+                         edgecolors='face')
     im3.set_rasterized(True)
-    im4 = ax0.pcolormesh(xdim, ydim, z_neg, cmap=cmap2, norm=norm2, edgecolors='face')
+    im4 = ax0.pcolormesh(xdim, ydim, z_neg, cmap=cmap2, norm=norm2,
+                         edgecolors='face')
     im4.set_rasterized(True)
 
     # set face color background color
@@ -121,7 +123,7 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     #                                                     [0.9, 0.88]]))
 
     ax0.set_xlabel('path progression [%]')
-    ax0.set_ylabel('$\psi$ [rad]', labelpad=-1.0)
+    ax0.set_ylabel(r'$\psi$ [rad]', labelpad=-1.0)
 
     angles_0 = []
     angles_1 = []
@@ -143,7 +145,8 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     # ax0.plot(xdim, angles_0, label='Faria et. al.', linewidth=2.0)
     # ax0.plot(xdim, angles_1, label='multi-objective p-v-a', linewidth=2.0)
     # ax0.plot(xdim, angles_2, 'm', label='multi-objective p-v', linewidth=2.0)
-    ax0.plot(xdim, np.full((xdim.size, 1), 0.0), 'k', label='$\psi = \mathrm{const.}$')
+    ax0.plot(xdim, np.full((xdim.size, 1), 0.0), 'k',
+             label=r'$\psi = \mathrm{const.}$')
     ax0.plot(xdim, angles_0, label='Faria et. al.')
     ax0.plot(xdim, angles_1, label='multi-obj. $s_a = 1$')
     # ax0.plot(xdim, angles_2, 'm', label='multi-obj. $s_a = 0$')

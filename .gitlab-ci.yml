@@ -44,7 +44,7 @@ format-check:
     # run clang format check
     CLANG_FORMAT_VERSION: "6.0"
     CLANG_FORMAT_CHECK: "file"
-    AFTER_SCRIPT: "apt -yq install python-pip && pip -q install flake8 && python -m flake8"
+    AFTER_SCRIPT: "apt -yq install python-pip && pip -q install flake8 && python -m flake8 --extend-ignore=E402"
   script: .industrial_ci/gitlab.sh
   tags:
     - docker # use docker runner

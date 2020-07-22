@@ -54,7 +54,9 @@ SCRIPT_DIR = path.dirname(path.realpath(__file__))
 
 def plot():
     (xdim_exp, ydim_exp, xdim_multi_obj, ydim_multi_obj, xdim_multi_obj_noa,
-     ydim_multi_obj_noa, xdim_fixed, ydim_fixed) = [], [], [], [], [], [], [], []
+     ydim_multi_obj_noa, xdim_fixed,
+
+     ydim_fixed) = [], [], [], [], [], [], [], []
 
     for line in open(path.join(SCRIPT_DIR, '../plot_eef_vel_exp.txt'), 'r'):
         values = [float(s) for s in line.split()]
@@ -99,7 +101,7 @@ def plot():
     # plt.plot(xdim_multi_obj_noa, ydim_multi_obj_noa, 'm',
     #          label='multi-objective p-v', linewidth=2.0)
     plt.plot(xdim_fixed, ydim_fixed, 'k',
-             label='$\psi = \mathrm{const.}$')
+             label=r'$\psi = \mathrm{const.}$')
     plt.plot(xdim_exp, ydim_exp, label='Faria et. al.')
     plt.plot(xdim_multi_obj, ydim_multi_obj, label='multi-obj. $s_a = 1$')
     # plt.plot(xdim_multi_obj_noa, ydim_multi_obj_noa, 'm',
