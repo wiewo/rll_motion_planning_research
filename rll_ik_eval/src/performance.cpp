@@ -45,11 +45,15 @@ int main()  // NOLINT readability-function-size
   std::default_random_engine random_gen(rd());
   std::array<std::uniform_real_distribution<>, RLL_NUM_JOINTS> joint_values;
 
-  ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
-  // ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
+  // ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+  ik_options.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
   // ik_options.method = RLLInvKinOptions::ARM_ANGLE_FIXED;
-  ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
-  // ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+  // ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+  ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+  // ik_options.global_configuration_mode = RLLInvKinOptions::RETURN_ALL_GLOBAL_CONFIGS;
+
+  std::cout << "testing method " << ik_options.method << " and GC mode " << ik_options.global_configuration_mode
+            << std::endl;
 
   for (int i = 0; i < RLL_NUM_JOINTS; ++i)
   {

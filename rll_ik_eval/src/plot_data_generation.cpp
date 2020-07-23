@@ -35,7 +35,7 @@ void RLLIKPlotDataGen::runTestCase()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!s1TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  if (!s2TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
