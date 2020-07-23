@@ -27,16 +27,17 @@
 
 #include <rll_kinematics/redundancy_resolution.h>
 
-// run with ./devel/lib/rll_ik_eval/rll_ik_performance_eval_google --benchmark_report_aggregates_only=true
-// --benchmark_repetitions=10000
+// run with ./devel/lib/rll_ik_eval/rll_ik_performance_eval_google
+// --benchmark_report_aggregates_only=true --benchmark_repetitions=10000
 
-// set sudo sysctl kernel.sched_rt_runtime_us=1000000 to ensure that non-realtime processes cannot interrupt realtime
-// processes for testing: sudo cyclictest -m -a -n -p 99 -i 1000 --latency=-1
-// TODO(wolfgang): running as root still better results, need to figure out difference
-// latency performance on KaB a lot worse than on test system (at least average latency
-// probably still need to disable stuff in BIOS that influences clocking and might need to add Grub parameters to force
-// highest C state
-// powertop might also help with debugging
+// set sudo sysctl kernel.sched_rt_runtime_us=1000000 to ensure that
+// non-realtime processes cannot interrupt realtime processes for testing: sudo
+// cyclictest -m -a -n -p 99 -i 1000 --latency=-1
+// TODO(wolfgang): running as root still better results, need to figure out
+// difference latency performance on KaB a lot worse than on test system (at
+// least average latency probably still need to disable stuff in BIOS that
+// influences clocking and might need to add Grub parameters to force highest C
+// state powertop might also help with debugging
 
 bool hasRealtimeKernel()
 {
@@ -110,9 +111,12 @@ static void ikSeeding(benchmark::internal::Benchmark* b)
   {
     RLLKinLimbs limb_lengths = { 0.34, 0.4, 0.4, 0.126 };
     RLLKinJointLimits joint_position_limits;
+    RLLKinJoints joint_velocity_limits, joint_acceleration_limits;
     joint_position_limits.lower = { -2.93215, -2.05949, -2.93215, -2.05949, -2.93215, -2.05949, -3.01942 };
     joint_position_limits.upper = { 2.93215, 2.05949, 2.93215, 2.05949, 2.93215, 2.05949, 3.01942 };
-    SOLVER.initialize(limb_lengths, joint_position_limits);
+    joint_velocity_limits = { 1.7104, 1.7104, 1.7453, 2.2689, 2.4434, 3.1415, 3.1415 };
+    joint_acceleration_limits = { 5.4444, 5.4444, 5.5555, 7.2222, 7.7777, 10.0, 10.0 };
+    SOLVER.initialize(limb_lengths, joint_position_limits, joint_velocity_limits, joint_acceleration_limits);
 
     setCurrentThreadToRealtime();
 
@@ -129,25 +133,10 @@ static void ikSeeding(benchmark::internal::Benchmark* b)
     }
   }
 
-  int counter = 0;
-  IK_OPTIONS.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
-  IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
-  b->Args({ counter });
-
-  // counter = 1;
-  // ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
-  // ik_options.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
-  // b->Args({ counter });
-
-  counter = 2;
-  IK_OPTIONS.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
-  IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
-  b->Args({ counter });
-
-  // counter = 3;
-  // ik_options.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
-  // ik_options.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
-  // b->Args({ counter });
+  b->Args({ 0 });
+  b->Args({ 1 });
+  b->Args({ 2 });
+  b->Args({ 3 });
 }
 
 static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
@@ -157,19 +146,29 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
   RLLKinPoseConfig eef_pose_fk, eef_pose_fk_check;
 
   RLLKinSeedState seed_state_last, seed_state;
-  RLLKinJoints seed_state_front, seed_state_second;
+  RLLKinJoints seed_state_front, seed_state_second, seed_state_third;
 
   int counter = state.range(0);
 
   if (counter == 0)
   {
     IK_OPTIONS.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
-    IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+    IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+  }
+  else if (counter == 1)
+  {
+    IK_OPTIONS.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+    IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
   }
   else if (counter == 2)
   {
-    IK_OPTIONS.method = RLLInvKinOptions::POSITION_RESOLUTION_EXP;
-    IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
+    IK_OPTIONS.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+    IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::SELECT_NEAREST_GLOBAL_CONFIG;
+  }
+  else if (counter == 3)
+  {
+    IK_OPTIONS.method = RLLInvKinOptions::RESOLUTION_MULTI_OBJECTIVE;
+    IK_OPTIONS.global_configuration_mode = RLLInvKinOptions::RETURN_ALL_GLOBAL_CONFIGS;
   }
 
   do
@@ -178,12 +177,15 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
     {
       seed_state_front[i] = JOINT_VALUES[i](RANDOM_GEN);
       seed_state_second[i] = JOINT_VALUES[i](RANDOM_GEN);
+      seed_state_third[i] = JOINT_VALUES[i](RANDOM_GEN);
     }
   } while (IK_OPTIONS.global_configuration_mode == RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG &&
-           RLLKinGlobalConfig(seed_state_front).val() != RLLKinGlobalConfig(seed_state_second).val());
+           (RLLKinGlobalConfig(seed_state_front).val() != RLLKinGlobalConfig(seed_state_second).val() ||
+            RLLKinGlobalConfig(seed_state_second).val() != RLLKinGlobalConfig(seed_state_third).val()));
 
   seed_state.push_back(seed_state_front);
   seed_state_last.push_back(seed_state_second);
+  seed_state_last.push_back(seed_state_third);
 
   // std::cout << "testing with seed " << seed_state.front() << std::endl;
   // std::cout << "and last seed " << seed_state_last.front() << std::endl;
@@ -201,7 +203,8 @@ static void BM_IK(benchmark::State& state)  // NOLINT google-runtime-references
 
   if (!INIT)
   {
-    // Do one throwaway call at the start as this one will cause page faults. Then enough memory should be locked.
+    // Do one throwaway call at the start as this one will cause page faults.
+    // Then enough memory should be locked.
     result = SOLVER.ik(seed_state_last, &eef_pose, &solution, IK_OPTIONS);
     INIT = true;
   }
