@@ -35,7 +35,7 @@ void RLLIKPlotDataGen::runTestCase()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!s2TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  if (!e0TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
@@ -91,16 +91,16 @@ bool RLLIKPlotDataGen::s1TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
 bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
-  // E 0 test case final pose, enforces GC 6
-  joints_init->joint_1 = 0.5;
-  joints_init->joint_2 = 1.01;
-  joints_init->joint_3 = 0.68;
-  joints_init->joint_4 = -1.21;
-  joints_init->joint_5 = 0.78;
-  joints_init->joint_6 = -1.24;
-  joints_init->joint_7 = -1.1;
-
   // heavy elbow rotation around base
+  joints_init->joint_1 = -0.241631;
+  joints_init->joint_2 = 0.379002;
+  joints_init->joint_3 = 1.66381;
+  joints_init->joint_4 = -1.42283;
+  joints_init->joint_5 = 1.22411;
+  joints_init->joint_6 = -1.36346;
+  joints_init->joint_7 = -1.74634;
+
+  // values not used, joint values above are used
   pose_init->position.x = 0.4;
   pose_init->position.y = 0.35;
   pose_init->position.z = 0.8;
@@ -113,7 +113,7 @@ bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   // goal pose that doesn't work with exp resolution (k=0.02, alpha=10)
   goal_pose->position.y = -0.33;
 
-  return moveToStart(*joints_init, *pose_init);
+  return moveToStart(*joints_init, *pose_init, false);
 }
 
 // S3: horizontal movement from Playground triangle
@@ -142,14 +142,15 @@ bool RLLIKPlotDataGen::s3TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
 bool RLLIKPlotDataGen::e0TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
-  joints_init->joint_1 = 0.0;
-  joints_init->joint_2 = M_PI / 100;
-  joints_init->joint_3 = 0.0;
-  joints_init->joint_4 = -M_PI / 2;
-  joints_init->joint_5 = 0.0;
-  joints_init->joint_6 = -M_PI / 2;
-  joints_init->joint_7 = 0.0;
+  joints_init->joint_1 = -0.861442;
+  joints_init->joint_2 = 0.90514;
+  joints_init->joint_3 = -0.00668676;
+  joints_init->joint_4 = -1.20954;
+  joints_init->joint_5 = -1.15202;
+  joints_init->joint_6 = -0.985346;
+  joints_init->joint_7 = 0.900693;
 
+  // not used, directly joint values above
   pose_init->position.x = 0.6;
   pose_init->position.y = -0.5;
   pose_init->position.z = 0.4;
@@ -160,7 +161,7 @@ bool RLLIKPlotDataGen::e0TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   *goal_pose = *pose_init;
   goal_pose->position.y = 0.5;
 
-  return moveToStart(*joints_init, *pose_init);
+  return moveToStart(*joints_init, *pose_init, false);
 }
 
 // path from repeated movements test
