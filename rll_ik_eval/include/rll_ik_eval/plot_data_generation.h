@@ -20,6 +20,8 @@
 #ifndef RLL_IK_EVAL_PLOT_DATA_GENERATION_H
 #define RLL_IK_EVAL_PLOT_DATA_GENERATION_H
 
+#include <std_msgs/Empty.h>
+
 #include <rll_move/move_iface_base.h>
 
 class RLLIKPlotDataGen : public RLLMoveIfaceBase
@@ -57,8 +59,13 @@ private:
                  moveit_msgs::RobotTrajectory* trajectory, double* last_valid_percentage);
   void writeEEFvel(const std::vector<trajectory_msgs::JointTrajectoryPoint>& points, std::ofstream* file);
 
+  void prepareSyncExec();
+  void syncExecCallback(const std_msgs::Empty& /*unused*/);
+
   std::string pkg_path_;
   RLLInvKinOptions ik_default_options_;
+
+  moveit::planning_interface::MoveGroupInterface::Plan sync_exec_plan_;
 };
 
 #endif  // RLL_IK_EVAL_PLOT_DATA_GENERATION_H

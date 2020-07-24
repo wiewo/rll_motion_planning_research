@@ -585,6 +585,50 @@ bool RLLIKPlotDataGen::moveToStart(const rll_msgs::MoveJoints::Request& joints_i
   return true;
 }
 
+void RLLIKPlotDataGen::prepareSyncExec()
+{
+  rll_msgs::MoveJoints::Request joints_init;
+  rll_msgs::MoveLin::Request goal_pose_req;
+  rll_msgs::MoveLin::Response goal_pose_resp;
+  geometry_msgs::Pose start_pose, goal_pose;
+
+  if (!e0TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  {
+    return;
+  }
+
+  moveit_msgs::RobotTrajectory trajectory;
+  manip_move_group_.setStartStateToCurrentState();
+  RLLErrorCode error_code = computeLinearPath(goal_pose, &trajectory);
+  if (error_code.failed())
+  {
+    return;
+  }
+
+  bool success = modifyPtpTrajectory(&trajectory);
+  if (!success)
+  {
+    return;
+  }
+
+  sync_exec_plan_.trajectory_ = trajectory;
+}
+
+void RLLIKPlotDataGen::syncExecCallback(const std_msgs::Empty& /*unused*/)
+{
+  moveit::planning_interface::MoveItErrorCode moveit_error_code;
+
+  // ROS_INFO("got exec callback");
+
+  moveit_error_code = manip_move_group_.execute(sync_exec_plan_);
+  RLLErrorCode error_code = convertMoveItErrorCode(moveit_error_code);
+  if (error_code.failed())
+  {
+    ROS_WARN("MoveIt plan execution failed: error code %s", stringifyMoveItErrorCodes(moveit_error_code));
+    return;
+  }
+}
+
 void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
 {
   pkg_path_ = ros::package::getPath("rll_ik_eval") + "/";
@@ -600,8 +644,11 @@ void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
   ik_default_options_.joint_acceleration_scaling_factor = DEFAULT_ACCELERATION_SCALING_FACTOR;
   ik_default_options_.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
 
-  runTestCase();
+  // prepare_sync_exec();
+  // ros::Subscriber sync_sub = nh->subscribe("/sync_exec", 1, &RLLIKPlotDataGen::sync_exec_callback, this);
+  // ros::waitForShutdown();
 
+  runTestCase();
   ros::shutdown();
 }
 
