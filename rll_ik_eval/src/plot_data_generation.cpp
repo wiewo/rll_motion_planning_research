@@ -35,7 +35,7 @@ void RLLIKPlotDataGen::runTestCase()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!e0TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  if (!e3TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
@@ -66,6 +66,7 @@ void RLLIKPlotDataGen::runTestCase()
   }
 }
 
+// narrow null-space, eef moves to close to table for Sunrise safety config
 bool RLLIKPlotDataGen::s1TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
@@ -88,6 +89,7 @@ bool RLLIKPlotDataGen::s1TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   return moveToStart(*joints_init, *pose_init, false);
 }
 
+// first test case for paper
 bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
@@ -138,7 +140,7 @@ bool RLLIKPlotDataGen::s3TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   return moveToStart(*joints_init, *pose_init);
 }
 
-// E0
+// E0: horizontal movement, second test case for paper
 bool RLLIKPlotDataGen::e0TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
@@ -168,16 +170,16 @@ bool RLLIKPlotDataGen::e0TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
 bool RLLIKPlotDataGen::e2TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
-  joints_init->joint_1 = 0.0;
-  joints_init->joint_2 = M_PI / 100;
-  joints_init->joint_3 = 0.0;
-  joints_init->joint_4 = -M_PI / 2;
+  joints_init->joint_1 = 0.1962;
+  joints_init->joint_2 = 0.874219;
+  joints_init->joint_3 = -0.402069;
+  joints_init->joint_4 = -0.702632;
+  joints_init->joint_5 = -1.26385;
+  joints_init->joint_6 = -1.63038;
+  joints_init->joint_7 = 0.0335018;
+
   // TODO(wolfgang): for rotation from home position
   // joints_init->joint_5 = M_PI / 2;
-  joints_init->joint_5 = 0.0;
-  joints_init->joint_6 = -M_PI / 2;
-  joints_init->joint_7 = 0.0;
-
   // TODO(wolfgang): rotation from home position
   // goal_pose->position.x = 0.3;
   // goal_pose->position.y = 0.41;
@@ -186,6 +188,7 @@ bool RLLIKPlotDataGen::e2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
 
   // return moveToStart(*joints_init, *pose_init, false);
 
+  // not used, directly joint values above
   pose_init->position.x = 0.50;
   pose_init->position.y = 0.41;
   pose_init->position.z = 0.63;
@@ -193,21 +196,22 @@ bool RLLIKPlotDataGen::e2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   *goal_pose = *pose_init;
   goal_pose->position.x = 0.2;
 
-  return moveToStart(*joints_init, *pose_init);
+  return moveToStart(*joints_init, *pose_init, false);
 }
 
 // E3: vertical movement from Playground triangle
 bool RLLIKPlotDataGen::e3TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
-  joints_init->joint_1 = 0.0;
-  joints_init->joint_2 = M_PI / 100;
-  joints_init->joint_3 = 0.0;
-  joints_init->joint_4 = -M_PI / 2;
-  joints_init->joint_5 = 0.0;
-  joints_init->joint_6 = -M_PI / 2;
-  joints_init->joint_7 = 0.0;
+  joints_init->joint_1 = -0.761739;
+  joints_init->joint_2 = 1.21091;
+  joints_init->joint_3 = -0.633419;
+  joints_init->joint_4 = -1.08343;
+  joints_init->joint_5 = -0.79488;
+  joints_init->joint_6 = -1.43254;
+  joints_init->joint_7 = 1.03949;
 
+  // not used, directly joint values above
   pose_init->position.x = 0.5;
   pose_init->position.y = -0.6;
   pose_init->position.z = 0.3;
@@ -215,7 +219,7 @@ bool RLLIKPlotDataGen::e3TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   *goal_pose = *pose_init;
   goal_pose->position.z = 0.7;
 
-  return moveToStart(*joints_init, *pose_init);
+  return moveToStart(*joints_init, *pose_init, false);
 }
 
 void RLLIKPlotDataGen::getTrajIK(const std::vector<geometry_msgs::Pose>& waypoints_pose,
@@ -563,12 +567,28 @@ bool RLLIKPlotDataGen::moveToStart(const rll_msgs::MoveJoints::Request& joints_i
   rll_msgs::MoveJoints::Response joints_init_resp;
   rll_msgs::MovePTP::Request ptp_pose_req;
   rll_msgs::MovePTP::Response ptp_pose_resp;
+  RLLErrorCode error_code;
 
-  RLLErrorCode error_code = moveJoints(joints_init, &joints_init_resp);
-  if (error_code.failed())
+  std::vector<double> joints(RLL_NUM_JOINTS);
+  joints[0] = joints_init.joint_1;
+  joints[1] = joints_init.joint_2;
+  joints[2] = joints_init.joint_3;
+  joints[3] = joints_init.joint_4;
+  joints[4] = joints_init.joint_5;
+  joints[5] = joints_init.joint_6;
+  joints[6] = joints_init.joint_7;
+  if (!jointsGoalTooClose(manip_move_group_.getCurrentJointValues(), joints))
   {
-    ROS_FATAL("Moving to start joint config failed");
-    return false;
+    error_code = moveJoints(joints_init, &joints_init_resp);
+    if (error_code.failed())
+    {
+      ROS_FATAL("Moving to start joint config failed");
+      return false;
+    }
+  }
+  else
+  {
+    ROS_INFO("already at joints init pose");
   }
 
   if (move_to_pose)
@@ -592,12 +612,13 @@ void RLLIKPlotDataGen::prepareSyncExec()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!e0TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  e2TestCasePoses(&joints_init, &start_pose, &goal_pose);
+  if (!e3TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
 
-  moveit_msgs::RobotTrajectory trajectory;
+  moveit_msgs::RobotTrajectory trajectory, trajectory_total;
   manip_move_group_.setStartStateToCurrentState();
   RLLErrorCode error_code = computeLinearPath(goal_pose, &trajectory);
   if (error_code.failed())
@@ -605,13 +626,38 @@ void RLLIKPlotDataGen::prepareSyncExec()
     return;
   }
 
-  bool success = modifyPtpTrajectory(&trajectory);
+  trajectory_total = trajectory;
+
+  goal_pose.position.y = -0.25;
+  error_code = computeLinearPath(trajectory_total.joint_trajectory.points.back().positions, goal_pose, &trajectory);
+  if (error_code.failed())
+  {
+    return;
+  }
+
+  trajectory_total.joint_trajectory.points.insert(trajectory_total.joint_trajectory.points.end(),
+                                                  trajectory.joint_trajectory.points.begin(),
+                                                  trajectory.joint_trajectory.points.end());
+
+  goal_pose.position.y = -0.6;
+  goal_pose.position.z = 0.3;
+  error_code = computeLinearPath(trajectory_total.joint_trajectory.points.back().positions, goal_pose, &trajectory);
+  if (error_code.failed())
+  {
+    return;
+  }
+
+  trajectory_total.joint_trajectory.points.insert(trajectory_total.joint_trajectory.points.end(),
+                                                  trajectory.joint_trajectory.points.begin(),
+                                                  trajectory.joint_trajectory.points.end());
+
+  bool success = modifyPtpTrajectory(&trajectory_total);
   if (!success)
   {
     return;
   }
 
-  sync_exec_plan_.trajectory_ = trajectory;
+  sync_exec_plan_.trajectory_ = trajectory_total;
 }
 
 void RLLIKPlotDataGen::syncExecCallback(const std_msgs::Empty& /*unused*/)
@@ -627,6 +673,12 @@ void RLLIKPlotDataGen::syncExecCallback(const std_msgs::Empty& /*unused*/)
     ROS_WARN("MoveIt plan execution failed: error code %s", stringifyMoveItErrorCodes(moveit_error_code));
     return;
   }
+
+  ros::Duration(5.0).sleep();
+  rll_msgs::MoveJoints::Request joints_init;
+  geometry_msgs::Pose start_pose, goal_pose;
+  e2TestCasePoses(&joints_init, &start_pose, &goal_pose);
+  e3TestCasePoses(&joints_init, &start_pose, &goal_pose);
 }
 
 void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
@@ -644,12 +696,12 @@ void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
   ik_default_options_.joint_acceleration_scaling_factor = DEFAULT_ACCELERATION_SCALING_FACTOR;
   ik_default_options_.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
 
-  // prepare_sync_exec();
-  // ros::Subscriber sync_sub = nh->subscribe("/sync_exec", 1, &RLLIKPlotDataGen::sync_exec_callback, this);
-  // ros::waitForShutdown();
+  prepareSyncExec();
+  ros::Subscriber sync_sub = nh->subscribe("/sync_exec", 1, &RLLIKPlotDataGen::syncExecCallback, this);
+  ros::waitForShutdown();
 
-  runTestCase();
-  ros::shutdown();
+  // runTestCase();
+  // ros::shutdown();
 }
 
 int main(int argc, char** argv)
