@@ -628,6 +628,7 @@ void RLLIKPlotDataGen::prepareSyncExec()
 
   trajectory_total = trajectory;
 
+  // for triangle movement
   goal_pose.position.y = -0.25;
   error_code = computeLinearPath(trajectory_total.joint_trajectory.points.back().positions, goal_pose, &trajectory);
   if (error_code.failed())
@@ -657,6 +658,8 @@ void RLLIKPlotDataGen::prepareSyncExec()
     return;
   }
 
+  ROS_INFO_STREAM("traj length " << trajectory_total.joint_trajectory.points.back().time_from_start.toSec());
+
   sync_exec_plan_.trajectory_ = trajectory_total;
 }
 
@@ -678,7 +681,6 @@ void RLLIKPlotDataGen::syncExecCallback(const std_msgs::Empty& /*unused*/)
   rll_msgs::MoveJoints::Request joints_init;
   geometry_msgs::Pose start_pose, goal_pose;
   e2TestCasePoses(&joints_init, &start_pose, &goal_pose);
-  e3TestCasePoses(&joints_init, &start_pose, &goal_pose);
 }
 
 void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
