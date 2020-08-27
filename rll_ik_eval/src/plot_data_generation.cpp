@@ -26,6 +26,36 @@
 
 #include <rll_ik_eval/plot_data_generation.h>
 
+/* start/goal poses for figure explaining the arm angle
+ rosservice call /iiwa/move_ptp_armangle "pose:
+  position:
+    x: 0.6
+    y: 0.0
+    z: 0.4
+  orientation:
+    x: 0.0
+    y: 0.7071068
+    z: 0.0
+    w: 0.7071068
+arm_angle: -0.5"
+success: True
+error_code: 0
+
+rosservice call /iiwa/move_ptp_armangle "pose:
+  position:
+    x: 0.6
+    y: 0.0
+    z: 0.4
+  orientation:
+    x: 0.0
+    y: 0.7071068
+    z: 0.0
+    w: 0.7071068
+arm_angle: 2.2"
+success: True
+error_code: 0
+*/
+
 using MoveIfacePlotting = RLLCombinedMoveIface<RLLIKPlotDataGen, RLLSimulationMoveIface>;
 
 void RLLIKPlotDataGen::runTestCase()
