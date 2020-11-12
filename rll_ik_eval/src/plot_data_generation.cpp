@@ -65,7 +65,7 @@ void RLLIKPlotDataGen::runTestCase()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!e3TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  if (!e4TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
@@ -96,7 +96,7 @@ void RLLIKPlotDataGen::runTestCase()
   }
 }
 
-// narrow null-space, eef moves to close to table for Sunrise safety config
+// narrow null-space, eef moves too close to table for Sunrise safety config
 bool RLLIKPlotDataGen::s1TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                                        geometry_msgs::Pose* goal_pose)
 {
@@ -248,6 +248,39 @@ bool RLLIKPlotDataGen::e3TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   orientationFromRPY(0.0, M_PI / 2, 0.0, &pose_init->orientation);
   *goal_pose = *pose_init;
   goal_pose->position.z = 0.7;
+
+  return moveToStart(*joints_init, *pose_init, false);
+}
+
+// E4: vertical movement for triangle with changing eef orientation
+bool RLLIKPlotDataGen::e4TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                                       geometry_msgs::Pose* goal_pose)
+{
+  joints_init->joint_1 = -0.6204350673710564;
+  joints_init->joint_2 = 1.1361432465020629;
+  joints_init->joint_3 = -0.618928329922086;
+  joints_init->joint_4 = -1.0526372512229905;
+  joints_init->joint_5 = -1.2119042635983597;
+  joints_init->joint_6 = -0.5833196584753094;
+  joints_init->joint_7 = 1.5223990788177844;
+
+  // not used, directly joint values above
+  pose_init->position.x = 0.314286;
+  pose_init->position.y = -0.606761;
+  pose_init->position.z = 0.29323;
+  // orientationFromRPY(0.0, M_PI / 2, 0.0, &pose_init->orientation);
+  pose_init->orientation.x = 0.237408;
+  pose_init->orientation.y = 0.830265;
+  pose_init->orientation.z = -0.138764;
+  pose_init->orientation.w = 0.484812;
+  *goal_pose = *pose_init;
+  goal_pose->position.z = 0.774;
+  goal_pose->orientation.x = 0.107042;
+  goal_pose->orientation.y = 0.374631;
+  goal_pose->orientation.z = -0.253298;
+  goal_pose->orientation.w = 0.885457;
+
+  ROS_INFO("moving to start");
 
   return moveToStart(*joints_init, *pose_init, false);
 }
@@ -643,7 +676,8 @@ void RLLIKPlotDataGen::prepareSyncExec()
   geometry_msgs::Pose start_pose, goal_pose;
 
   e2TestCasePoses(&joints_init, &start_pose, &goal_pose);
-  if (!e3TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  // e3 would be for constant eef orientation
+  if (!e4TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
@@ -659,10 +693,17 @@ void RLLIKPlotDataGen::prepareSyncExec()
   trajectory_total = trajectory;
 
   // for triangle movement
-  goal_pose.position.y = -0.25;
+  // eef orientation constant
+  // goal_pose.position.y = -0.25;
+  goal_pose.position.y = 0.52;
+  goal_pose.orientation.x = -0.397975;
+  goal_pose.orientation.y = 0.452195;
+  goal_pose.orientation.z = -0.00528801;
+  goal_pose.orientation.w = 0.79819;
   error_code = computeLinearPath(trajectory_total.joint_trajectory.points.back().positions, goal_pose, &trajectory);
   if (error_code.failed())
   {
+    ROS_ERROR("second segment failed");
     return;
   }
 
@@ -670,8 +711,15 @@ void RLLIKPlotDataGen::prepareSyncExec()
                                                   trajectory.joint_trajectory.points.begin(),
                                                   trajectory.joint_trajectory.points.end());
 
-  goal_pose.position.y = -0.6;
-  goal_pose.position.z = 0.3;
+  // constant eef orientation
+  // goal_pose.position.y = -0.6;
+  // goal_pose.position.z = 0.3;
+  goal_pose.position.y = -0.606761;
+  goal_pose.position.z = 0.29323;
+  goal_pose.orientation.x = 0.237408;
+  goal_pose.orientation.y = 0.830265;
+  goal_pose.orientation.z = -0.138764;
+  goal_pose.orientation.w = 0.484812;
   error_code = computeLinearPath(trajectory_total.joint_trajectory.points.back().positions, goal_pose, &trajectory);
   if (error_code.failed())
   {
@@ -688,6 +736,9 @@ void RLLIKPlotDataGen::prepareSyncExec()
     return;
   }
 
+  // multi-obj. traj length 8.03453
+  // exp 13.1102
+  // 38.72% faster
   ROS_INFO_STREAM("traj length " << trajectory_total.joint_trajectory.points.back().time_from_start.toSec());
 
   sync_exec_plan_.trajectory_ = trajectory_total;
@@ -710,7 +761,7 @@ void RLLIKPlotDataGen::syncExecCallback(const std_msgs::Empty& /*unused*/)
   ros::Duration(5.0).sleep();
   rll_msgs::MoveJoints::Request joints_init;
   geometry_msgs::Pose start_pose, goal_pose;
-  e2TestCasePoses(&joints_init, &start_pose, &goal_pose);
+  e4TestCasePoses(&joints_init, &start_pose, &goal_pose);
 }
 
 void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
@@ -728,10 +779,12 @@ void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
   ik_default_options_.joint_acceleration_scaling_factor = DEFAULT_ACCELERATION_SCALING_FACTOR;
   ik_default_options_.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
 
+  // for synced execution with real robot
   prepareSyncExec();
   ros::Subscriber sync_sub = nh->subscribe("/sync_exec", 1, &RLLIKPlotDataGen::syncExecCallback, this);
   ros::waitForShutdown();
 
+  // usual test case execution with plot generation
   // runTestCase();
   // ros::shutdown();
 }

@@ -4,6 +4,7 @@
 
   <node ns="$(arg robot)" name="rll_ik_plot_datagen" pkg="rll_ik_eval" type="rll_ik_plot_datagen" respawn="false" output="screen">
     <param name="collision_link" value="table" />
+    <param name="eef_type" value="none" />
     <remap from="/use_sim_time" to="/$(arg robot)/use_sim_time" />
     <remap from="/clock" to="/$(arg robot)/clock" />
   </node>

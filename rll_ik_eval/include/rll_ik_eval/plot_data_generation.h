@@ -46,6 +46,8 @@ private:
                        geometry_msgs::Pose* goal_pose);
   bool e3TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
                        geometry_msgs::Pose* goal_pose);
+  bool e4TestCasePoses(rll_msgs::MoveJoints::Request* joints_init, geometry_msgs::Pose* pose_init,
+                       geometry_msgs::Pose* goal_pose);
 
   void runTestCase();
   bool moveToStart(const rll_msgs::MoveJoints::Request& joints_init, const geometry_msgs::Pose& pose_init,
