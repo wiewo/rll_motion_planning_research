@@ -10,7 +10,7 @@ find_package(catkin REQUIRED COMPONENTS
 
 find_package(benchmark REQUIRED)
 
-catkin_package()
+catkin_package(CATKIN_DEPENDS rll_move)
 
 include_directories(SYSTEM ${BENCHMARK_INCLUDE_DIR} ${catkin_INCLUDE_DIRS})
 include_directories(include)
