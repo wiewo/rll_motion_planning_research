@@ -106,13 +106,11 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     z_neg = z_neg[:-1, :]
 
     im3 = ax0.pcolormesh(xdim, ydim, z_pos, cmap=cmap1, norm=norm1,
-                         edgecolors='face')
-    im3.set_rasterized(True)
+                         edgecolors='face', rasterized=True, zorder=-2)
     im4 = ax0.pcolormesh(xdim, ydim, z_neg, cmap=cmap2, norm=norm2,
-                         edgecolors='face')
-    im4.set_rasterized(True)
+                         edgecolors='face', rasterized=True, zorder=-1)
 
-    # set face color background color
+    # colorbars
     # cbtest = fig.colorbar(im3, ax=ax0, boundaries=np.arange(0, 10.1, 0.1),
     #                       ticks=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], pad=0.05)
     # cbtest.ax.set_position(matplotlib.transforms.Bbox([[0.641, 0.53],
@@ -121,6 +119,9 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     #                        ticks=[], pad=0.05)
     # cbtest2.ax.set_position(matplotlib.transforms.Bbox([[0.63, 0.53],
     #                                                     [0.9, 0.88]]))
+
+    # combined rasterization of both colormeshes
+    ax0.set_rasterization_zorder(0)
 
     ax0.set_xlabel('path progression [%]')
     ax0.set_ylabel(r'$\psi$ [rad]', labelpad=-1.0)
@@ -142,28 +143,25 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     angles_2 = np.array(angles_2)
     angles_2 = np.append(angles_2, angles_2[angles_2.size - 1])
 
-    # ax0.plot(xdim, angles_0, label='Faria et. al.', linewidth=2.0)
-    # ax0.plot(xdim, angles_1, label='multi-objective p-v-a', linewidth=2.0)
-    # ax0.plot(xdim, angles_2, 'm', label='multi-objective p-v', linewidth=2.0)
-    ax0.plot(xdim, np.full((xdim.size, 1), 0.0), 'k',
-             label=r'$\psi = \mathrm{const.}$')
-    ax0.plot(xdim, angles_0, label='Faria et. al.')
+    # ax0.plot(xdim, np.full((xdim.size, 1), 0.0), 'k',
+    #          label=r'$\psi = \mathrm{const.}$')
+    ax0.plot(xdim, angles_0, label='Faria et al.')
     ax0.plot(xdim, angles_1, label='multi-obj. $s_a = 1$')
-    # ax0.plot(xdim, angles_2, 'm', label='multi-obj. $s_a = 0$')
+    ax0.plot(xdim, angles_2, 'm', label='multi-obj. $s_a = 0$')
 
-    # ax0.legend(fancybox=True, framealpha=0.7, loc='lower right')
-    ax0.legend(fancybox=True, framealpha=0.7, loc='lower center')
+    ax0.legend(fancybox=True, framealpha=0.7, loc='lower right')
+    # ax0.legend(fancybox=True, framealpha=0.7, loc='lower center')
 
     plt.xlim(0, 100)
 
-    # plt.ylim(-1.1, 3)
-    plt.ylim(-2.7, 2.7)
+    plt.ylim(-1.1, 3)
+    # plt.ylim(-2.7, 2.7)
 
     # slides
     # fig.set_size_inches(12, 8)
     fig.set_size_inches(w=3.4, h=2.3)
     plt.tight_layout(pad=0.0)
-    plt.savefig('ns2.pgf', dpi=400)
+    plt.savefig('ns1.pgf', dpi=400)
 
     plt.show()
 
