@@ -105,10 +105,10 @@ def plot():  # pylint: disable=too-many-locals,too-many-statements
     z_pos = z_pos[:-1, :]
     z_neg = z_neg[:-1, :]
 
-    im3 = ax0.pcolormesh(xdim, ydim, z_pos, cmap=cmap1, norm=norm1,
-                         edgecolors='face', rasterized=True, zorder=-2)
-    im4 = ax0.pcolormesh(xdim, ydim, z_neg, cmap=cmap2, norm=norm2,
-                         edgecolors='face', rasterized=True, zorder=-1)
+    ax0.pcolormesh(xdim, ydim, z_pos, cmap=cmap1, norm=norm1,
+                   edgecolors='face', rasterized=True, zorder=-2)
+    ax0.pcolormesh(xdim, ydim, z_neg, cmap=cmap2, norm=norm2,
+                   edgecolors='face', rasterized=True, zorder=-1)
 
     # colorbars
     # cbtest = fig.colorbar(im3, ax=ax0, boundaries=np.arange(0, 10.1, 0.1),
