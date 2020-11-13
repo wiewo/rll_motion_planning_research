@@ -65,7 +65,7 @@ void RLLIKPlotDataGen::runTestCase()
   rll_msgs::MoveLin::Response goal_pose_resp;
   geometry_msgs::Pose start_pose, goal_pose;
 
-  if (!e4TestCasePoses(&joints_init, &start_pose, &goal_pose))
+  if (!s2TestCasePoses(&joints_init, &start_pose, &goal_pose))
   {
     return;
   }
@@ -133,7 +133,7 @@ bool RLLIKPlotDataGen::s2TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   joints_init->joint_7 = -1.74634;
 
   // values not used, joint values above are used
-  pose_init->position.x = 0.4;
+  pose_init->position.x = 0.152;
   pose_init->position.y = 0.35;
   pose_init->position.z = 0.8;
   pose_init->orientation.x = 0.0;
@@ -183,7 +183,7 @@ bool RLLIKPlotDataGen::e0TestCasePoses(rll_msgs::MoveJoints::Request* joints_ini
   joints_init->joint_7 = 0.900693;
 
   // not used, directly joint values above
-  pose_init->position.x = 0.6;
+  pose_init->position.x = 0.352;
   pose_init->position.y = -0.5;
   pose_init->position.z = 0.4;
   pose_init->orientation.x = 0.0;
@@ -780,13 +780,13 @@ void RLLIKPlotDataGen::startServicesAndRunNode(ros::NodeHandle* nh)
   ik_default_options_.global_configuration_mode = RLLInvKinOptions::KEEP_CURRENT_GLOBAL_CONFIG;
 
   // for synced execution with real robot
-  prepareSyncExec();
-  ros::Subscriber sync_sub = nh->subscribe("/sync_exec", 1, &RLLIKPlotDataGen::syncExecCallback, this);
-  ros::waitForShutdown();
+  // prepareSyncExec();
+  // ros::Subscriber sync_sub = nh->subscribe("/sync_exec", 1, &RLLIKPlotDataGen::syncExecCallback, this);
+  // ros::waitForShutdown();
 
   // usual test case execution with plot generation
-  // runTestCase();
-  // ros::shutdown();
+  runTestCase();
+  ros::shutdown();
 }
 
 int main(int argc, char** argv)
